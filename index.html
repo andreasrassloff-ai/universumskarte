@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Universumskarte</title>
+<meta name="claude:search" content="Eine interaktive 3D-Karte des Universums aus echten Katalogdaten: über 100.000 Sterne, rund 6.500 Exoplaneten, über 43.000 Galaxien, alle Planeten, Zwergplaneten und rund 460 Monde an ihren gemessenen Positionen. Man dreht, zoomt und fliegt stufenlos von der Erde bis zum Rand des beobachtbaren Universums, sieht echte Aufnahmen von NASA, ESA und ESO und berechnet, wie viel Zeit bei einer Raumschiffreise an Bord und auf der Erde vergeht. Ähnlich einem Planetarium oder 3D-Weltraumatlas. Auf Deutsch und Englisch.">
+<style>
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 800;font-display:swap;src:url(fonts/inter.woff2) format('woff2')}
+@font-face{font-family:'DM Mono';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/dmmono-400.woff2) format('woff2')}
+@font-face{font-family:'DM Mono';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/dmmono-500.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--mut:#b8b8b8;--acc:#fc3d21;--sup:#8fb6ff;--exo:#5fe0c8;--card:rgba(0,0,0,.92);--line:#3a3a3a;--mono:'DM Mono',ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow:hidden}
+#gl,#ov{position:fixed;inset:0;width:100%;height:100%;display:block}
+#ov{touch-action:none;cursor:grab}#ov.drag{cursor:grabbing}
+header{position:fixed;top:0;left:0;right:0;padding:0 16px;height:64px;display:flex;gap:16px;justify-content:space-between;align-items:center;pointer-events:none;background:linear-gradient(#000 60%,rgba(0,0,0,0));border-bottom:1px solid #222}
+header>*{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:14px}
+.brand i{display:block;width:6px;height:34px;background:var(--acc)}
+h1{font:800 clamp(18px,2.2vw,24px)/1 Inter,sans-serif;margin:0;text-transform:uppercase;letter-spacing:.06em}
+#where{margin:5px 0 0;color:var(--mut);font:12px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em}
+#where b{color:var(--ink);font-weight:500}
+.tools{display:flex;gap:0;flex-wrap:wrap}
+button{font:600 13px Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--ink);background:transparent;border:0;border-radius:0;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{color:var(--acc)}
+.tools button{border-left:1px solid #2a2a2a}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{box-shadow:inset 0 -3px 0 var(--acc)}
+#side{position:fixed;left:16px;top:84px;bottom:92px;width:320px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+#q{font:15px Inter,system-ui,sans-serif;color:var(--ink);background:#111;border:1px solid var(--line);border-radius:0;margin:14px 14px 10px;padding:10px 12px;min-height:44px}
+#layers{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 12px;border-bottom:1px solid var(--line)}
+#layers label{display:flex;align-items:center;gap:6px;font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:4px 8px;border:1px solid var(--line);cursor:pointer;min-height:32px}
+#layers input,.chk input{accent-color:var(--acc);margin:0}
+#list{overflow-y:auto;overflow-x:hidden;padding:4px 0 8px;flex:1}
+#list h3{font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.12em;color:var(--ink);margin:16px 14px 6px;padding-left:10px;border-left:3px solid var(--acc)}
+#list p{border:0}
+.dest{display:flex;width:100%;justify-content:space-between;align-items:baseline;gap:8px;min-height:36px;text-align:left;padding:0 14px;text-transform:none;letter-spacing:0;font:500 14px Inter,sans-serif;border-left:0}
+.dest:hover,.dest:focus-visible{background:#151515;color:var(--ink)}
+.dest small{color:var(--mut);font:11px var(--mono);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+#side>p{margin:0;padding:10px 14px;font-size:12px;color:var(--mut);border-top:1px solid var(--line)}
+#info{position:fixed;right:16px;top:84px;width:min(400px,calc(100% - 32px));background:var(--card);border:1px solid var(--line);border-top:3px solid var(--acc);padding:18px 20px 16px;overflow-y:auto;max-height:calc(100% - 176px)}
+#info h2{font:800 28px/1.05 Inter,sans-serif;margin:0 34px 6px 0;letter-spacing:-.01em}
+#info .ty{color:var(--acc);font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.1em;margin:0 0 12px}
+#info figure{margin:0 0 12px}#info img{width:100%;max-height:260px;object-fit:contain;display:block;background:#000}
+#info figcaption{font:11px/1.4 var(--mono);color:var(--mut);margin-top:6px}
+#info a,#cred a{color:var(--sup)}
+#info dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0;margin:0 0 12px;font-size:14px;border-top:1px solid var(--line)}
+#info dt,#info dd{padding:6px 0;border-bottom:1px solid #222}
+#info dt{color:var(--mut);font:11px/1.9 var(--mono);text-transform:uppercase;letter-spacing:.06em;padding-right:14px}#info dd{margin:0;font-weight:600}
+#info .tx{margin:0 0 12px;font-size:15px;color:#e6e6e6}
+#info .note{font-size:12px;color:var(--mut);margin:8px 0 0}
+#info table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+#info th,#info td{text-align:left;padding:4px 6px 4px 0;border-bottom:1px solid #222}#info th{color:var(--mut);font:11px var(--mono);text-transform:uppercase}
+.trip{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.trip h3{font:800 15px/1.2 Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;margin:0 0 10px}
+.seg{display:flex;gap:0;flex-wrap:wrap;margin-bottom:10px;border:1px solid var(--line)}.seg button{min-height:38px;padding:0 10px;font-size:11px;flex:1}
+.trip input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
+#tvl{font-weight:600}.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0 10px;min-height:32px;cursor:pointer}
+.trip .tx{font:11px var(--mono)!important;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)!important;margin:10px 0 2px!important}
+.big{font:800 30px/1.1 Inter,sans-serif;color:var(--ink);margin:0 0 6px}
+.x{position:absolute;top:10px;right:8px;min-height:36px;width:36px;padding:0;font-size:24px;color:var(--mut);text-transform:none}
+footer{position:fixed;left:0;right:0;bottom:0;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;pointer-events:none}
+footer>*{pointer-events:auto}
+#scale{font:11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-shadow:0 1px 6px #000}
+#bar{height:6px;border:2px solid var(--ink);border-top:0;margin:4px 0 2px;width:100px}
+#sl{color:var(--ink);font-weight:500}
+#hint{font:11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--mut);text-align:center;text-shadow:0 1px 6px #000}
+#hint .legal a{color:#ddd;text-decoration:underline;text-underline-offset:2px;display:inline-block;padding:4px 2px}#hint .legal a:hover{color:var(--acc)}
+#hint small{display:block;margin-top:4px;text-transform:none;letter-spacing:0;color:#888}
+.zoom{display:flex;gap:0;border:1px solid var(--line);background:#000}.zoom button{width:44px;padding:0;font-size:22px}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#000;border:1px solid var(--line);border-top:3px solid var(--acc);padding:16px 20px;min-width:280px;font:12px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+#load div{height:4px;background:#222;margin-top:10px;overflow:hidden}#load i{display:block;height:100%;width:0;background:var(--acc)}
+#cred{position:fixed;inset:5vh max(16px,calc(50% - 400px));background:#000;border:1px solid var(--line);border-top:3px solid var(--acc);padding:22px 24px;overflow-y:auto;font-size:14px}
+#cred h2{font:800 28px/1.1 Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em;margin:0 0 12px}#cred h3{margin:22px 0 8px;font:700 13px Inter,sans-serif;text-transform:uppercase;letter-spacing:.12em;padding-left:10px;border-left:3px solid var(--acc)}
+#cred li{margin-bottom:6px}#cred p{color:#e6e6e6}
+.right{display:flex;align-items:center;gap:14px}
+.flag{display:flex;align-items:center;gap:8px}
+.flag .fl{display:flex;align-items:center;justify-content:center;width:44px;min-height:44px;padding:0;opacity:.35;transition:opacity .2s}
+.flag .fl svg{display:block;width:32px;height:20px;outline:1px solid #444}
+.flag .fl:hover{opacity:.75}
+.flag .fl[aria-pressed=true]{opacity:1;box-shadow:inset 0 -3px 0 var(--acc)}
+.flag .fl[aria-pressed=true] svg{outline-color:#fff}
+@media(max-width:1100px){.tools button{padding:0 9px;font-size:12px}}
+@media(max-width:760px){.right{width:100%;justify-content:space-between}header{height:auto;flex-wrap:wrap;padding:10px 12px}.tools button{padding:0 10px;font-size:11px}#side{left:12px;right:12px;width:auto;top:120px}#info{left:12px;right:12px;width:auto;top:auto;bottom:86px;max-height:58%}#hint>span{display:none}#hint small{font-size:10px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="ov" aria-label="Interaktive 3D-Karte des Universums" data-ia="map"></canvas>
+<header>
+ <div class="brand"><i aria-hidden="true"></i><div><h1 data-i="h1">Universumskarte</h1><p id="where"><span data-i="ziel">Ziel: </span><b id="wt">Milchstraße</b><span data-i="abst"> · Abstand </span><span id="wd">–</span></p></div></div>
+ <div class="right">
+ <div class="tools">
+  <button id="bList" aria-pressed="true" data-i="bList">Reiseziele</button>
+  <button id="bHome" data-i="bHome">Zur Erde</button>
+  <button id="bRand" data-i="bRand">Zufallsziel</button>
+  <button id="bCred" data-i="bCred">Quellen</button>
+  <button id="bReset" data-i="bReset">Zurücksetzen</button>
+ </div>
+ <div id="bLang" class="flag" role="group" aria-label="Sprache / Language"><button class="fl" data-l="de" lang="de" aria-label="Deutsch"><svg viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#DD0000"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg></button><button class="fl" data-l="en" lang="en" aria-label="English"><svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fu"><path d="M0,0v30h60V0z"/></clipPath><clipPath id="ft"><path d="M30,15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#fu)"><path d="M0,0v30h60V0z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#ft)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></g></svg></button></div>
+ </div>
+</header>
+<aside id="side">
+ <input id="q" type="search" placeholder="Suchen: Stern, Galaxie, Mond, Exoplanet …" aria-label="Objekt suchen" data-ia="srch" autocomplete="off">
+ <div id="layers">
+  <label><input type="checkbox" id="lS" checked><span data-i="lS">Sterne</span></label>
+  <label><input type="checkbox" id="lX" checked><span data-i="lX">Exoplaneten</span></label>
+  <label><input type="checkbox" id="lG" checked><span data-i="lG">Galaxien</span></label>
+  <label><input type="checkbox" id="lI" checked><span data-i="lI">Bilder</span></label>
+  <label><input type="checkbox" id="lO" checked><span data-i="lO">Bahnen</span></label>
+  <label><input type="checkbox" id="lL" checked><span data-i="lL">Namen</span></label>
+ </div>
+ <div id="list"></div>
+ <p><span data-i="sp1">Echte Messdaten in 3D. Planeten und Monde stehen, wo sie am </span><span id="dt"></span><span data-i="sp2"> sind. Ferne Galaxien: Entfernung aus der Rotverschiebung.</span></p>
+</aside>
+<section id="info" hidden aria-live="polite">
+ <button class="x" id="x" aria-label="Schließen" data-ia="close">×</button>
+ <h2 id="iN"></h2><p class="ty" id="iT"></p><div id="iB"></div>
+</section>
+<section id="cred" hidden>
+ <button class="x" id="cx" aria-label="Schließen" data-ia="close">×</button>
+ <h2 data-i="cred">Quellen und Bildrechte</h2>
+ <div id="credB"></div>
+</section>
+<div id="load"><span data-i="load">Lade Kataloge … </span><span id="lt"></span><div><i id="lb"></i></div></div>
+<footer>
+ <div id="scale"><div id="sl">–</div><div id="bar"></div><div id="sw">–</div></div>
+ <div id="hint"><span data-i="hint">Ziehen: drehen · Rechts ziehen oder Umschalt: verschieben · Scrollen: zoomen · Klicken: hinfliegen</span><small data-i="disc">Unabhängiges Projekt mit frei lizenzierten Daten und Bildern, u. a. von NASA, ESA und ESO. Nicht mit diesen Organisationen verbunden.</small><small class="legal"><a href="impressum.html" data-i="imp">Impressum</a> · <a href="datenschutz.html" data-i="dsg">Datenschutz</a></small></div>
+ <div class="zoom"><button id="zo" aria-label="Herauszoomen" data-ia="zo">−</button><button id="zi" aria-label="Hineinzoomen" data-ia="zi">+</button></div>
+</footer>
+<script src="js/three.min.js"></script>
+<script>
+{
+const PC=3.0857e16,LY=9.4607e15,AU=1.495978707e11,MPC=PC*1e6,KM=1e3,DEG=Math.PI/180,C=299792458,YR=31557600;
+const $=id=>document.getElementById(id);
+let LANG=(()=>{try{const v=localStorage.getItem('uk-lang');if(v==='de'||v==='en')return v}catch(e){}return(navigator.language||'de').toLowerCase().startsWith('de')?'de':'en'})();
+const L=(de,en)=>LANG==='en'?en:de,LOC=()=>LANG==='en'?'en-GB':'de-DE';
+const GM=[[-0.0548755604,-0.8734370902,-0.4838350155],[0.4941094279,-0.4448296300,0.7469822445],[-0.8676661490,-0.1980763734,0.4559837762]];
+const gal=v=>[GM[0][0]*v[0]+GM[0][1]*v[1]+GM[0][2]*v[2],GM[1][0]*v[0]+GM[1][1]*v[1]+GM[1][2]*v[2],GM[2][0]*v[0]+GM[2][1]*v[1]+GM[2][2]*v[2]];
+const EPS=23.43928*DEG,cE=Math.cos(EPS),sE=Math.sin(EPS);
+const ecl=v=>gal([v[0],v[1]*cE-v[2]*sE,v[1]*sE+v[2]*cE]);
+const eqv=(ra,de)=>{ra*=DEG;de*=DEG;return[Math.cos(de)*Math.cos(ra),Math.cos(de)*Math.sin(ra),Math.sin(de)]};
+const radec=(ra,de,d)=>gal(eqv(ra,de).map(x=>x*d));
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],len=a=>Math.hypot(a[0],a[1],a[2]);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function comov(z){const n=2000;let s=0;for(let i=0;i<=n;i++){const x=z*i/n,f=1/Math.sqrt(.31*(1+x)**3+.69+9e-5*(1+x)**4);s+=f*(i===0||i===n?1:i%2?4:2)}return s*z/n/3*(C/1e3/67.7)*MPC}
+
+/* ---------- time & orbits ---------- */
+const NOW=new Date(),JD=NOW.getTime()/864e5+2440587.5,TC=(JD-2451545)/36525;
+function kep(M,e){let E=M+e*Math.sin(M);for(let k=0;k<15;k++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));return E}
+function oxyz(a,e,I,O,w,E){const x=a*(Math.cos(E)-e),y=a*Math.sqrt(1-e*e)*Math.sin(E),cO=Math.cos(O),sO=Math.sin(O),cw=Math.cos(w),sw=Math.sin(w),cI=Math.cos(I),sI=Math.sin(I);
+ return[(cw*cO-sw*sO*cI)*x+(-sw*cO-cw*sO*cI)*y,(cw*sO+sw*cO*cI)*x+(-sw*sO+cw*cO*cI)*y,sw*sI*x+cw*sI*y]}
+const PEL={Merkur:[0.38709927,0.00000037,0.20563593,0.00001906,7.00497902,-0.00594749,252.25032350,149472.67411175,77.45779628,0.16047689,48.33076593,-0.12534081],
+Venus:[0.72333566,0.00000390,0.00677672,-0.00004107,3.39467605,-0.00078890,181.97909950,58517.81538729,131.60246718,0.00268329,76.67984255,-0.27769418],
+Erde:[1.00000261,0.00000562,0.01671123,-0.00004392,-0.00001531,-0.01294668,100.46457166,35999.37244981,102.93768193,0.32327364,0,0],
+Mars:[1.52371034,0.00001847,0.09339410,0.00007882,1.84969142,-0.00813131,-4.55343205,19140.30268499,-23.94362959,0.44441088,49.55953891,-0.29257343],
+Jupiter:[5.20288700,-0.00011607,0.04838624,-0.00013253,1.30439695,-0.00183714,34.39644051,3034.74612775,14.72847983,0.21252668,100.47390909,0.20469106],
+Saturn:[9.53667594,-0.00125060,0.05386179,-0.00050991,2.48599187,0.00193609,49.95424423,1222.49362201,92.59887831,-0.41897216,113.66242448,-0.28867794],
+Uranus:[19.18916464,-0.00196176,0.04725744,-0.00004397,0.77263783,-0.00242939,313.23810451,428.48202785,170.95427630,0.40805281,74.01692503,0.04240589],
+Neptun:[30.06992276,0.00026291,0.00859048,0.00005105,1.77004347,0.00035372,-55.12002969,218.45945325,44.96476227,-0.32241464,131.78422574,-0.00508664]};
+function planetEl(k){const q=PEL[k];return{a:(q[0]+q[1]*TC)*AU,e:q[2]+q[3]*TC,I:(q[4]+q[5]*TC)*DEG,O:(q[10]+q[11]*TC)*DEG,wb:(q[8]+q[9]*TC)*DEG,L:(q[6]+q[7]*TC)*DEG}}
+function planetPos(k,E){const p=planetEl(k),w=p.wb-p.O;if(E==null)E=kep((p.L-p.wb)%(2*Math.PI),p.e);return ecl(oxyz(p.a,p.e,p.I,p.O,w,E))}
+function dwarfPos(d,E){if(E==null)E=kep(((d.ma+d.n*(JD-d.ep))%360)*DEG,d.e);return ecl(oxyz(d.a*AU,d.e,d.i*DEG,d.om*DEG,d.w*DEG,E))}
+function moonPos(m,E){if(E==null)E=kep(((m.M+360*(JD-2451545)/m.P)%360)*DEG,m.e);const v=oxyz(m.a*KM,m.e,m.i*DEG,m.o*DEG,m.w*DEG,E);
+ if(!m.pole)return ecl(v);const n=eqv(m.pole[0],m.pole[1]);const l=Math.hypot(n[0],n[1])||1,x=[-n[1]/l,n[0]/l,0],y=[n[1]*x[2]-n[2]*x[1],n[2]*x[0]-n[0]*x[2],n[0]*x[1]-n[1]*x[0]];
+ return gal([0,1,2].map(i=>v[0]*x[i]+v[1]*y[i]+v[2]*n[i]))}
+
+/* ---------- texts ---------- */
+const TY={sun:'Stern',planet:'Planet',dwarf:'Zwergplanet',moon:'Mond',craft:'Raumfahrzeug',star:'Stern',nebula:'Nebel',scl:'Sternhaufen',bh:'Schwarzes Loch',mw:'Galaxie',galaxy:'Galaxie',gx:'Galaxie',cluster:'Galaxienhaufen',region:'Großstruktur',wall:'Galaxienwand',quasar:'Quasar',far:'Ferne Galaxie',edge:'Kosmos',exo:'Stern mit Exoplaneten',belt:'Region'};
+const TX={
+Sonne:'Ein G-Zwergstern (oft »Gelber Zwerg« genannt; im All leuchtet er weiß), 4,6 Milliarden Jahre alt. Er enthält 99,86 % der Masse des Sonnensystems und wandelt jede Sekunde rund 600 Millionen Tonnen Wasserstoff in Helium um.',
+Merkur:'Der kleinste und sonnennächste Planet. Ein Jahr dauert hier nur 88 Tage.',
+Venus:'Unter dichten Wolken aus Schwefelsäure herrschen rund 465 °C: der heißeste Planet, obwohl Merkur näher an der Sonne liegt.',
+Erde:'Unsere Heimat und der einzige bekannte Ort mit Leben. Rund 71 % der Oberfläche sind von Wasser bedeckt.',
+Mars:'Der Rote Planet mit dem Olympus Mons, dem höchsten bekannten Vulkan im Sonnensystem: gut 20 km über dem mittleren Marsniveau.',
+Jupiter:'Mehr als doppelt so schwer wie alle anderen Planeten zusammen. Sein Großer Roter Fleck ist ein Sturm, der größer ist als die Erde, aber seit Jahrzehnten schrumpft.',
+Saturn:'Seine Ringe aus Eis und Gestein haben einen Durchmesser von rund 280.000 km, sind aber meist nur etwa 10 m bis 1 km dick. Saturn hat eine geringere mittlere Dichte als Wasser.',
+Uranus:'Liegt fast auf der Seite: Seine Achse ist um 98 Grad gekippt.',
+Neptun:'Der äußerste Planet. Hier wehen die schnellsten gemessenen Winde im Sonnensystem, bis etwa 2.100 km/h.',
+Pluto:'Zwergplanet im Kuipergürtel. Die helle, herzförmige Ebene Sputnik Planitia besteht aus Stickstoffeis.',
+Ceres:'Größtes Objekt im Asteroidengürtel und einziger Zwergplanet im inneren Sonnensystem, mit hellen Salzablagerungen.',
+Eris:'Fast so groß wie Pluto, aber massereicher. Ihre Entdeckung 2005 führte 2006 zur neuen Definition des Begriffs Planet.',
+Haumea:'Rotiert in knapp 4 Stunden und ist dadurch stark länglich. Sie hat ein Ringsystem.',
+Makemake:'Ein heller, rötlicher Zwergplanet im Kuipergürtel mit Methaneis an der Oberfläche.',
+Sedna:'Auf einer extrem langgestreckten Bahn: Ein Umlauf dauert über 11.000 Jahre, der sonnenfernste Punkt liegt bei rund 900 AE.',
+Mond:'Sein Licht braucht gut eine Sekunde zur Erde. Zwölf Menschen sind auf ihm gelaufen, zuletzt 1972.',
+Phobos:'Er rückt dem Mars langsam näher und wird nach Modellrechnungen in 20 bis 40 Millionen Jahren von den Gezeitenkräften zerrissen.',
+Deimos:'Der kleinere Marsmond, nur etwa 12 km groß.',
+Io:'Der vulkanisch aktivste Ort im Sonnensystem, mit über 400 aktiven Vulkanen.',
+Europa:'Unter ihrem Eispanzer liegt ein salziger Ozean, der vermutlich mehr Wasser enthält als alle Meere der Erde.',
+Ganymed:'Der größte Mond des Sonnensystems, im Durchmesser größer als der Planet Merkur.',
+Kallisto:'Eine der am stärksten verkraterten Oberflächen im Sonnensystem.',
+Titan:'Der einzige Mond mit dichter Atmosphäre. Auf ihm gibt es Seen und Meere aus flüssigem Methan und Ethan.',
+Enceladus:'Aus Rissen am Südpol schießen Fontänen aus Wassereis aus einem verborgenen Ozean ins All.',
+Titania:'Der größte Uranusmond, mit Canyons von bis zu 1.500 km Länge.',
+Triton:'Umkreist Neptun rückwärts und ist wahrscheinlich ein eingefangenes Objekt aus dem Kuipergürtel.',
+Charon:'Etwa halb so groß wie Pluto. Beide umkreisen einen gemeinsamen Schwerpunkt, der zwischen ihnen liegt.',
+ISS:'Die Internationale Raumstation fliegt in rund 420 km Höhe und umrundet die Erde alle 92 Minuten. Seit November 2000 ständig bewohnt. Ihre Position auf der Karte ist schematisch.',
+'Voyager 1':'Das am weitesten entfernte Objekt, das Menschen gebaut haben. 1977 gestartet, seit 2012 im interstellaren Raum. Am 18. November 2026 erreichte sie einen Lichttag Entfernung von der Erde. Position auf der Karte ungefähr.',
+'Voyager 2':'Die einzige Sonde, die Uranus und Neptun besucht hat. Seit 2018 im interstellaren Raum. Position auf der Karte ungefähr.',
+'New Horizons':'Flog 2015 an Pluto vorbei und 2019 an Arrokoth im Kuipergürtel. Position auf der Karte ungefähr.',
+Sirius:'Der hellste Stern am Nachthimmel, rund doppelt so schwer wie die Sonne. Sein Begleiter Sirius B ist ein Weißer Zwerg (auf dem Foto der kleine Punkt links unten).',
+'Proxima Centauri':'Der nächste Stern nach der Sonne, ein Roter Zwerg. Sein Planet Proxima b ist mindestens so schwer wie die Erde und kreist in der lebensfreundlichen Zone.',
+'Alpha Centauri A':'Bildet mit Alpha Centauri B einen Doppelstern aus zwei sonnenähnlichen Sternen, die sich in rund 80 Jahren umkreisen. Zusammen der dritthellste Stern am Nachthimmel.',
+'Barnards Pfeilstern':'Roter Zwerg mit der größten Eigenbewegung aller Sterne am Himmel.',
+'Wolf 359':'Ein sehr leuchtschwacher Roter Zwerg: trotz seiner Nähe mit bloßem Auge unsichtbar.',
+'Epsilon Eridani':'Ein junger Stern, etwas kleiner und kühler als die Sonne, mit Staubscheibe und einem jupiterähnlichen Planeten.',
+Prokyon:'Der hellste Stern im Kleinen Hund, mit einem Weißen Zwerg als Begleiter.',
+'Tau Ceti':'Ein ruhiger, sonnenähnlicher Stern. 1960 eines der ersten Ziele bei der Suche nach außerirdischen Radiosignalen.',
+Altair:'Dreht sich in rund 9 Stunden einmal um sich selbst und ist deshalb deutlich abgeplattet.',
+Wega:'Hellster Stern der Leier. Um 12.000 v. Chr. war sie Polarstern und wird es um das Jahr 13.700 wieder sein.',
+Arktur:'Ein oranger Riesenstern mit rund 25-fachem Sonnendurchmesser, der hellste Stern des Nordhimmels.',
+Aldebaran:'Das orangerote Auge des Stiers: ein Riesenstern mit rund 44-fachem Sonnendurchmesser.',
+Polarstern:'Steht fast genau über dem Nordpol der Erde und zeigt deshalb seit Jahrhunderten die Nordrichtung.',
+Beteigeuze:'Roter Überriese in der Schulter des Orion, rund 700-mal so groß wie die Sonne: An ihrer Stelle reichte er weit über die Marsbahn hinaus. 2025 wurde ein kleiner Begleitstern nachgewiesen. Eines Tages explodiert er als Supernova.',
+Rigel:'Blauer Überriese im Orion, je nach Messung rund 60.000- bis 120.000-mal so leuchtkräftig wie die Sonne.',
+Orionnebel:'Die nächste Region, in der massereiche Sterne entstehen: Tausende junge Sterne leuchten hier. Mit bloßem Auge als Fleck im Schwert des Orion zu sehen.',
+Krebsnebel:'Überrest einer Supernova, die im Jahr 1054 als heller neuer Stern beobachtet wurde. In seiner Mitte dreht sich ein Pulsar rund 30-mal pro Sekunde.',
+'Eta Carinae':'Ein instabiles Doppelsternsystem mit über 100 Sonnenmassen. Bei einem Ausbruch 1843 wurde es kurz zum zweithellsten Stern am Himmel und stieß den Homunkulusnebel aus.',
+Plejaden:'Das Siebengestirn: ein junger offener Sternhaufen mit über 1.000 Sternen, rund 100 Millionen Jahre alt.',
+'Omega Centauri':'Der größte Kugelsternhaufen der Milchstraße mit rund 10 Millionen Sternen. 2024 fanden Forschende Hinweise auf ein mittelschweres Schwarzes Loch in seinem Zentrum.',
+'Sagittarius A*':'Das Schwarze Loch im Zentrum der Milchstraße mit rund 4,3 Millionen Sonnenmassen. 2022 zeigte das Event Horizon Telescope das erste Bild seines Schattens.',
+'Milchstraße':'Unsere Galaxie: eine Balkenspirale mit 100 bis 400 Milliarden Sternen und rund 100.000 Lichtjahren Durchmesser. Von außen hat sie noch niemand fotografiert: Das Bild ist eine wissenschaftlich begründete Illustration.',
+'Große Magellansche Wolke':'Begleitgalaxie der Milchstraße, am Südhimmel mit bloßem Auge als heller Nebelfleck zu sehen.',
+'Kleine Magellansche Wolke':'Eine Zwerggalaxie, die durch die Schwerkraft von Milchstraße und Großer Magellanscher Wolke verformt wird. Das Foto zeigt einen Ausschnitt.',
+'Andromeda-Galaxie':'Die nächste große Spiralgalaxie, mit rund einer Billion Sternen. Eines der fernsten Objekte, die man mit bloßem Auge sehen kann. Sie nähert sich uns mit rund 110 km/s.',
+Dreiecksgalaxie:'Messier 33, die drittgrößte Galaxie der Lokalen Gruppe. Bei sehr dunklem Himmel gerade noch mit bloßem Auge erkennbar.',
+'Lokale Gruppe':'Über 80 Galaxien, angeführt von Andromeda und der Milchstraße. Ob die beiden verschmelzen, ist Gegenstand aktueller Forschung: Eine Studie von 2025 kam auf rund 50 % in den nächsten 10 Milliarden Jahren, neuere Auswertungen von Gaia-Daten auf eine deutlich höhere Wahrscheinlichkeit.',
+Feuerradgalaxie:'Messier 101: eine große, offene Spiralgalaxie, die wir von oben sehen, etwa 1,7-mal so breit wie die Milchstraße.',
+Sombrerogalaxie:'Eine Spiralgalaxie, die wir fast genau von der Kante sehen. Ein dunkles Staubband zieht sich wie die Krempe eines Hutes um ihren hellen Kern.',
+'Messier 87':'Riesige elliptische Galaxie im Herzen des Virgo-Haufens, mit einem Materiestrahl aus ihrem Zentrum.',
+'M87*':'Das Schwarze Loch in Messier 87 mit rund 6,5 Milliarden Sonnenmassen. 2019 das erste Schwarze Loch, von dem ein Bild gelang.',
+'Virgo-Haufen':'Über 1.300 Galaxien: der nächste große Galaxienhaufen. Das Foto zeigt einen Teil davon, die Markarjansche Kette.',
+'Virgo-Superhaufen':'Ein Ausläufer von Laniakea mit rund 100 Galaxiengruppen und -haufen. Die Lokale Gruppe liegt an seinem Rand. Die Grenze ist hier vereinfacht als Kreis gezeichnet.',
+'Laniakea-Superhaufen':'Unsere kosmische Heimat: rund 100.000 Galaxien auf etwa 520 Millionen Lichtjahren, bestimmt 2014 aus den Bewegungen der Galaxien. Hawaiianisch für »unermesslicher Himmel«. Die Grenze ist hier vereinfacht als Kreis gezeichnet.',
+'Norma-Haufen':'Liegt im Großen Attraktor, der Massenkonzentration im Zentrum von Laniakea. Von uns aus versteckt hinter der Ebene der Milchstraße.',
+'Coma-Haufen':'Mehr als 1.000 Galaxien. Hier fand Fritz Zwicky 1933 erste Hinweise auf Dunkle Materie.',
+'Perseus-Fische-Superhaufen':'Eine lange Kette von Galaxienhaufen, eine der auffälligsten Strukturen in unserer Nachbarschaft. Markiert ist der Perseus-Haufen.',
+'Shapley-Superhaufen':'Die massereichste Galaxienansammlung im nahen Universum. Ihre Schwerkraft trägt zur Bewegung der Lokalen Gruppe bei.',
+'Sloan Große Mauer':'Eine Wand aus Galaxien, rund 1,4 Milliarden Lichtjahre lang.',
+'3C 273':'Der erste als solcher erkannte Quasar (1963): ein aktives Schwarzes Loch, das heller strahlt als 4 Billionen Sonnen.',
+Geschosshaufen:'Zwei kollidierende Galaxienhaufen. Dunkle Materie (blau) und heißes Gas (rosa) sind hier getrennt: ein starker Beleg für Dunkle Materie.',
+'Hercules-Corona-Borealis-Mauer':'Eine vorgeschlagene, rund 10 Milliarden Lichtjahre große Struktur aus Gammablitz-Galaxien. Ob sie wirklich existiert, ist umstritten.',
+'GN-z11':'Eine junge Galaxie, die wir so sehen, wie sie rund 400 Millionen Jahre nach dem Urknall aussah.',
+'JADES-GS-z14-0':'2024 vom James-Webb-Teleskop bestätigt: Ihr Licht machte sich keine 300 Millionen Jahre nach dem Urknall auf den Weg. 2025 wurde mit MoM-z14 eine noch fernere Galaxie bestätigt.',
+'Beobachtbares Universum':'Alles, wovon uns seit dem Urknall vor 13,8 Milliarden Jahren Licht erreichen konnte. Weil sich der Raum ausdehnt, liegt sein Rand heute rund 46 Milliarden Lichtjahre entfernt. Kurz davor, bei rund 45 Milliarden Lichtjahren, liegt die kosmische Hintergrundstrahlung: das älteste Licht, das wir beobachten können.',
+'Asteroidengürtel':'Über eine Million bekannte Asteroiden zwischen Mars und Jupiter. Zusammen haben sie nur etwa 3 % der Masse des Mondes.',
+'Kuipergürtel':'Ein Ring aus eisigen Körpern jenseits des Neptuns, Heimat von Pluto und vielen kurzperiodischen Kometen.',
+'Oortsche Wolke':'Eine vermutete Hülle aus Billionen Eisbrocken, aus der langperiodische Kometen stammen. Direkt beobachtet wurde sie noch nie. Sie reicht vermutlich bis 100.000 AE oder weiter, also über 1,5 Lichtjahre.'};
+const DEN={Moon:'Mond',Ganymede:'Ganymed',Callisto:'Kallisto'};
+const IMG={Sonne:'sonne',Merkur:'merkur',Venus:'venus',Erde:'erde',Mars:'mars',Jupiter:'jupiter',Saturn:'saturn',Uranus:'uranus',Neptun:'neptun',Pluto:'pluto',Ceres:'ceres',Mond:'mond',Phobos:'phobos',Deimos:'deimos',Io:'io',Europa:'europa',Ganymed:'ganymed',Kallisto:'kallisto',Titan:'titan',Enceladus:'enceladus',Titania:'titania',Triton:'triton',Charon:'charon',ISS:'iss','Voyager 1':'voyager',Sirius:'sirius','Proxima Centauri':'proxima',Beteigeuze:'beteigeuze',Orionnebel:'orion',Krebsnebel:'krebs','Eta Carinae':'etacar',Plejaden:'plejaden','Omega Centauri':'omegacen','Sagittarius A*':'sgra','Milchstraße':'mw1','Große Magellansche Wolke':'lmc','Kleine Magellansche Wolke':'smc','Andromeda-Galaxie':'andromeda',Dreiecksgalaxie:'dreieck',Feuerradgalaxie:'m101',Sombrerogalaxie:'sombrero','Messier 87':'m87','M87*':'m87bh','Virgo-Haufen':'virgo','Coma-Haufen':'coma','3C 273':'3c273',Geschosshaufen:'bullet','GN-z11':'gnz11','JADES-GS-z14-0':'jades'};
+const BODYIMG=new Set('erde mond sonne merkur venus mars jupiter saturn uranus neptun pluto charon ceres io europa ganymed kallisto titan enceladus titania triton phobos deimos beteigeuze'.split(' '));
+const ILLK=new Set(['mw1','voyager']);
+
+/* ---------- English ---------- */
+const TYE={sun:'Star',planet:'Planet',dwarf:'Dwarf planet',moon:'Moon',craft:'Spacecraft',star:'Star',nebula:'Nebula',scl:'Star cluster',bh:'Black hole',mw:'Galaxy',galaxy:'Galaxy',gx:'Galaxy',cluster:'Galaxy cluster',region:'Large-scale structure',wall:'Galaxy wall',quasar:'Quasar',far:'Distant galaxy',edge:'Cosmos',exo:'Star with exoplanets',belt:'Region'};
+const NE={Sonne:'Sun',Merkur:'Mercury',Erde:'Earth',Neptun:'Neptune',Mond:'Moon',Ganymed:'Ganymede',Kallisto:'Callisto',Beteigeuze:'Betelgeuse',Prokyon:'Procyon',Arktur:'Arcturus',Wega:'Vega',Polarstern:'Polaris','Barnards Pfeilstern':"Barnard's Star",Orionnebel:'Orion Nebula',Krebsnebel:'Crab Nebula',Plejaden:'Pleiades','Milchstraße':'Milky Way','Große Magellansche Wolke':'Large Magellanic Cloud','Kleine Magellansche Wolke':'Small Magellanic Cloud','Andromeda-Galaxie':'Andromeda Galaxy',Dreiecksgalaxie:'Triangulum Galaxy','Lokale Gruppe':'Local Group',Feuerradgalaxie:'Pinwheel Galaxy',Sombrerogalaxie:'Sombrero Galaxy','Virgo-Haufen':'Virgo Cluster','Virgo-Superhaufen':'Virgo Supercluster','Laniakea-Superhaufen':'Laniakea Supercluster','Norma-Haufen':'Norma Cluster','Coma-Haufen':'Coma Cluster','Perseus-Fische-Superhaufen':'Perseus–Pisces Supercluster','Shapley-Superhaufen':'Shapley Supercluster','Sloan Große Mauer':'Sloan Great Wall',Geschosshaufen:'Bullet Cluster','Hercules-Corona-Borealis-Mauer':'Hercules–Corona Borealis Great Wall','Beobachtbares Universum':'Observable universe','Asteroidengürtel':'Asteroid belt','Kuipergürtel':'Kuiper belt','Oortsche Wolke':'Oort cloud','Du bist hier':'You are here'};
+const TXE={
+Sonne:'A G-type dwarf star (often called a “yellow dwarf”; seen from space it is white), 4.6 billion years old. It holds 99.86 % of the Solar System’s mass and turns about 600 million tonnes of hydrogen into helium every second.',
+Merkur:'The smallest planet and the closest to the Sun. A year here lasts only 88 days.',
+Venus:'Beneath thick clouds of sulphuric acid it is about 465 °C: the hottest planet, even though Mercury is closer to the Sun.',
+Erde:'Our home and the only place known to have life. About 71 % of the surface is covered by water.',
+Mars:'The Red Planet, home of Olympus Mons, the tallest known volcano in the Solar System: a good 20 km above the mean Martian surface level.',
+Jupiter:'More than twice as massive as all other planets combined. Its Great Red Spot is a storm larger than Earth, but it has been shrinking for decades.',
+Saturn:'Its rings of ice and rock span about 280,000 km, yet are mostly only about 10 m to 1 km thick. Saturn’s average density is lower than that of water.',
+Uranus:'Lies almost on its side: its axis is tilted by 98 degrees.',
+Neptun:'The outermost planet. It has the fastest winds measured in the Solar System, up to about 2,100 km/h.',
+Pluto:'A dwarf planet in the Kuiper belt. The bright, heart-shaped plain Sputnik Planitia is made of nitrogen ice.',
+Ceres:'The largest object in the asteroid belt and the only dwarf planet in the inner Solar System, with bright salt deposits.',
+Eris:'Almost as large as Pluto but more massive. Its discovery in 2005 led to the new definition of “planet” in 2006.',
+Haumea:'Spins once in just under 4 hours, which stretches it into an elongated shape. It has a ring system.',
+Makemake:'A bright, reddish dwarf planet in the Kuiper belt with methane ice on its surface.',
+Sedna:'On an extremely elongated orbit: one trip around the Sun takes more than 11,000 years, and its farthest point is about 900 AU away.',
+Mond:'Its light takes just over one second to reach Earth. Twelve people have walked on it, the last in 1972.',
+Phobos:'It is slowly spiralling towards Mars and, according to models, will be torn apart by tidal forces in 20 to 40 million years.',
+Deimos:'The smaller moon of Mars, only about 12 km across.',
+Io:'The most volcanically active place in the Solar System, with more than 400 active volcanoes.',
+Europa:'Beneath its ice shell lies a salty ocean that probably holds more water than all of Earth’s oceans.',
+Ganymed:'The largest moon in the Solar System, wider than the planet Mercury.',
+Kallisto:'One of the most heavily cratered surfaces in the Solar System.',
+Titan:'The only moon with a thick atmosphere. It has lakes and seas of liquid methane and ethane.',
+Enceladus:'Plumes of water ice shoot into space from cracks at its south pole, fed by a hidden ocean.',
+Titania:'The largest moon of Uranus, with canyons up to 1,500 km long.',
+Triton:'Orbits Neptune backwards and is probably a captured Kuiper belt object.',
+Charon:'About half the size of Pluto. The two orbit a common centre of mass that lies between them.',
+ISS:'The International Space Station flies about 420 km up and circles Earth every 92 minutes. Continuously inhabited since November 2000. Its position on the map is schematic.',
+'Voyager 1':'The most distant object ever built by humans. Launched in 1977, in interstellar space since 2012. On 18 November 2026 it reached a distance of one light day from Earth. Position on the map is approximate.',
+'Voyager 2':'The only spacecraft to have visited Uranus and Neptune. In interstellar space since 2018. Position on the map is approximate.',
+'New Horizons':'Flew past Pluto in 2015 and past Arrokoth in the Kuiper belt in 2019. Position on the map is approximate.',
+Sirius:'The brightest star in the night sky, about twice as massive as the Sun. Its companion Sirius B is a white dwarf (the small dot at lower left in the photo).',
+'Proxima Centauri':'The nearest star after the Sun, a red dwarf. Its planet Proxima b has at least the mass of Earth and orbits in the habitable zone.',
+'Alpha Centauri A':'Forms a binary with Alpha Centauri B: two Sun-like stars that orbit each other in about 80 years. Together the third-brightest star in the night sky.',
+'Barnards Pfeilstern':'A red dwarf with the largest proper motion of any star in the sky.',
+'Wolf 359':'A very faint red dwarf: despite being so close, it is invisible to the naked eye.',
+'Epsilon Eridani':'A young star, slightly smaller and cooler than the Sun, with a dust disc and a Jupiter-like planet.',
+Prokyon:'The brightest star in Canis Minor, with a white dwarf companion.',
+'Tau Ceti':'A quiet, Sun-like star. In 1960 one of the first targets in the search for alien radio signals.',
+Altair:'Spins once in about 9 hours and is therefore noticeably flattened.',
+Wega:'The brightest star in Lyra. Around 12,000 BC it was the pole star, and it will be again around AD 13,700.',
+Arktur:'An orange giant about 25 times the Sun’s diameter, the brightest star in the northern sky.',
+Aldebaran:'The orange-red eye of Taurus: a giant star about 44 times the Sun’s diameter.',
+Polarstern:'Sits almost directly above Earth’s North Pole and has therefore pointed north for centuries.',
+Beteigeuze:'A red supergiant in Orion’s shoulder, about 700 times the size of the Sun: in the Sun’s place it would reach far beyond the orbit of Mars. A small companion star was detected in 2025. One day it will explode as a supernova.',
+Rigel:'A blue supergiant in Orion, roughly 60,000 to 120,000 times as luminous as the Sun, depending on the measurement.',
+Orionnebel:'The nearest region where massive stars are being born: thousands of young stars shine here. Visible to the naked eye as a smudge in Orion’s sword.',
+Krebsnebel:'The remnant of a supernova seen in 1054 as a bright new star. At its centre a pulsar spins about 30 times per second.',
+'Eta Carinae':'An unstable binary star system of more than 100 solar masses. In an outburst in 1843 it briefly became the second-brightest star in the sky and ejected the Homunculus Nebula.',
+Plejaden:'The Seven Sisters: a young open cluster of more than 1,000 stars, about 100 million years old.',
+'Omega Centauri':'The largest globular cluster of the Milky Way with about 10 million stars. In 2024 researchers found evidence of an intermediate-mass black hole at its centre.',
+'Sagittarius A*':'The black hole at the centre of the Milky Way, with about 4.3 million solar masses. In 2022 the Event Horizon Telescope showed the first image of its shadow.',
+'Milchstraße':'Our galaxy: a barred spiral with 100 to 400 billion stars, about 100,000 light years across. Nobody has ever photographed it from outside: the image is a scientifically based illustration.',
+'Große Magellansche Wolke':'A satellite galaxy of the Milky Way, visible to the naked eye in the southern sky as a bright patch of light.',
+'Kleine Magellansche Wolke':'A dwarf galaxy being distorted by the gravity of the Milky Way and the Large Magellanic Cloud. The photo shows part of it.',
+'Andromeda-Galaxie':'The nearest large spiral galaxy, with about a trillion stars. One of the most distant objects visible to the naked eye. It is approaching us at about 110 km/s.',
+Dreiecksgalaxie:'Messier 33, the third-largest galaxy in the Local Group. Just visible to the naked eye under very dark skies.',
+'Lokale Gruppe':'More than 80 galaxies, led by Andromeda and the Milky Way. Whether the two will merge is a subject of current research: a 2025 study found about a 50 % chance within the next 10 billion years, newer analyses of Gaia data a considerably higher one.',
+Feuerradgalaxie:'Messier 101: a large, open spiral galaxy seen face-on, about 1.7 times as wide as the Milky Way.',
+Sombrerogalaxie:'A spiral galaxy seen almost exactly edge-on. A dark dust lane wraps around its bright core like the brim of a hat.',
+'Messier 87':'A giant elliptical galaxy at the heart of the Virgo Cluster, with a jet of matter shooting from its centre.',
+'M87*':'The black hole in Messier 87, with about 6.5 billion solar masses. In 2019 the first black hole ever imaged.',
+'Virgo-Haufen':'More than 1,300 galaxies: the nearest large galaxy cluster. The photo shows part of it, Markarian’s Chain.',
+'Virgo-Superhaufen':'An offshoot of Laniakea with about 100 galaxy groups and clusters. The Local Group lies at its edge. Its boundary is simplified here as a circle.',
+'Laniakea-Superhaufen':'Our cosmic home: about 100,000 galaxies across some 520 million light years, defined in 2014 from the motions of galaxies. Hawaiian for “immeasurable heaven”. Its boundary is simplified here as a circle.',
+'Norma-Haufen':'Lies in the Great Attractor, the mass concentration at the centre of Laniakea. Seen from here it is hidden behind the plane of the Milky Way.',
+'Coma-Haufen':'More than 1,000 galaxies. Here Fritz Zwicky found the first hints of dark matter in 1933.',
+'Perseus-Fische-Superhaufen':'A long chain of galaxy clusters, one of the most prominent structures in our neighbourhood. The marker shows the Perseus Cluster.',
+'Shapley-Superhaufen':'The most massive concentration of galaxies in the nearby universe. Its gravity contributes to the motion of the Local Group.',
+'Sloan Große Mauer':'A wall of galaxies about 1.4 billion light years long.',
+'3C 273':'The first object recognised as a quasar (1963): an active black hole shining brighter than 4 trillion Suns.',
+Geschosshaufen:'Two colliding galaxy clusters. Dark matter (blue) and hot gas (pink) have been separated here: strong evidence for dark matter.',
+'Hercules-Corona-Borealis-Mauer':'A proposed structure about 10 billion light years across, traced by gamma-ray burst galaxies. Whether it really exists is disputed.',
+'GN-z11':'A young galaxy that we see as it was about 400 million years after the Big Bang.',
+'JADES-GS-z14-0':'Confirmed by the James Webb Space Telescope in 2024: its light set out less than 300 million years after the Big Bang. In 2025 an even more distant galaxy, MoM-z14, was confirmed.',
+'Beobachtbares Universum':'Everything from which light has been able to reach us since the Big Bang 13.8 billion years ago. Because space is expanding, its edge is now about 46 billion light years away. Just inside, at about 45 billion light years, lies the cosmic microwave background: the oldest light we can observe.',
+'Asteroidengürtel':'More than a million known asteroids between Mars and Jupiter. Together they have only about 3 % of the Moon’s mass.',
+'Kuipergürtel':'A ring of icy bodies beyond Neptune, home to Pluto and many short-period comets.',
+'Oortsche Wolke':'A hypothesised shell of trillions of icy bodies, the source of long-period comets. It has never been observed directly. It probably extends to 100,000 AU or more, i.e. over 1.5 light years.'};
+const I18N={h1:['Universumskarte','Map of the Universe'],ziel:['Ziel: ','Target: '],abst:[' · Abstand ',' · Distance '],bList:['Reiseziele','Destinations'],bHome:['Zur Erde','To Earth'],bRand:['Zufallsziel','Random'],bCred:['Quellen','Sources'],bReset:['Zurücksetzen','Reset'],imp:['Impressum','Legal notice'],dsg:['Datenschutz','Privacy'],
+lS:['Sterne','Stars'],lX:['Exoplaneten','Exoplanets'],lG:['Galaxien','Galaxies'],lI:['Bilder','Images'],lO:['Bahnen','Orbits'],lL:['Namen','Names'],
+sp1:['Echte Messdaten in 3D. Planeten und Monde stehen, wo sie am ','Real measured data in 3D. Planets and moons are shown where they are on '],sp2:[' sind. Ferne Galaxien: Entfernung aus der Rotverschiebung.','. Distant galaxies: distance from redshift.'],
+cred:['Quellen und Bildrechte','Sources and image credits'],load:['Lade Kataloge … ','Loading catalogues … '],
+hint:['Ziehen: drehen · Rechts ziehen oder Umschalt: verschieben · Scrollen: zoomen · Klicken: hinfliegen','Drag: rotate · Right-drag or Shift: pan · Scroll: zoom · Click: fly there'],
+disc:['Unabhängiges Projekt mit frei lizenzierten Daten und Bildern, u. a. von NASA, ESA und ESO. Nicht mit diesen Organisationen verbunden.','Independent project using freely licensed data and images, including from NASA, ESA and ESO. Not affiliated with these organisations.'],map:['Interaktive 3D-Karte des Universums','Interactive 3D map of the universe'],close:['Schließen','Close'],zo:['Herauszoomen','Zoom out'],zi:['Hineinzoomen','Zoom in'],srch:['Objekt suchen','Search objects']};
+const typ=t=>L(TY[t]||'',TYE[t]||'');
+const nm=o=>LANG==='en'&&NE[o.n]||o.n;
+const txt=o=>LANG==='en'?TXE[o.n]:o.txt;
+
+/* ---------- objects ---------- */
+const OBJ=[];const O=o=>{o.id=OBJ.length;OBJ.push(o);o.img=o.img||IMG[o.n];o.txt=o.txt||TX[o.n];return o};
+const byN={};const reg=o=>{byN[o.n]=o;return o};
+const SUN=reg(O({n:'Sonne',t:'sun',cat:'Sonnensystem',p:[0,0,0],r:6.957e8,imp:9}));
+const RAD={Merkur:2.4397e6,Venus:6.0518e6,Erde:6.371e6,Mars:3.3895e6,Jupiter:6.9911e7,Saturn:5.8232e7,Uranus:2.5362e7,Neptun:2.4622e7};
+for(const k in PEL)reg(O({n:k,t:'planet',cat:'Sonnensystem',p:planetPos(k),r:RAD[k],orbR:planetEl(k).a,imp:8}));
+const EARTH=byN.Erde;
+const DWR={Pluto:1.1883e6,Ceres:4.697e5,Eris:1.163e6,Haumea:8.0e5,Makemake:7.15e5,Gonggong:6.15e5,Quaoar:5.45e5,Orcus:4.55e5,Sedna:5e5};
+for(const[n,ra,de,au]of[['Voyager 1',258.3,12.0,173],['Voyager 2',302.0,-59.5,143],['New Horizons',292.0,-20.3,63]])reg(O({n,t:'craft',cat:'Sonnensystem',p:radec(ra,de,au*AU),r:2,imp:4}));
+reg(O({n:'ISS',t:'craft',cat:'Sonnensystem',p:add(EARTH.p,mul(ecl([0,0,1]),6.791e6)),r:55,imp:3,near:EARTH}));
+const BELTS=[reg(O({n:'Asteroidengürtel',t:'belt',cat:'Sonnensystem',p:[0,0,0],r:3.3*AU,r0:2.1*AU,imp:5})),reg(O({n:'Kuipergürtel',t:'belt',cat:'Sonnensystem',p:[0,0,0],r:50*AU,r0:30*AU,imp:5})),reg(O({n:'Oortsche Wolke',t:'belt',cat:'Sonnensystem',p:[0,0,0],r:1e5*AU,r0:2e3*AU,imp:5}))];
+const ly=x=>x*LY;
+const DS=[
+['Sagittarius A*','bh','Milchstraße',266.41684,-29.00781,ly(26670),1.27e10,{iw:2.2*5.2*1.27e10}],
+['Orionnebel','nebula','Milchstraße',83.8221,-5.3911,ly(1344),ly(12),{iw:ly(12)}],
+['Krebsnebel','nebula','Milchstraße',83.6331,22.0145,ly(6500),ly(5.5),{iw:ly(12)}],
+['Eta Carinae','nebula','Milchstraße',161.2648,-59.6844,ly(7500),ly(.3),{iw:ly(.75)}],
+['Plejaden','scl','Milchstraße',56.75,24.1167,ly(444),ly(8),{iw:ly(15)}],
+['Omega Centauri','scl','Milchstraße',201.697,-47.4795,ly(17090),ly(75),{iw:ly(160)}],
+['Große Magellansche Wolke','galaxy','Lokale Gruppe',80.8938,-69.7561,ly(163e3),ly(16e3),{iw:ly(45e3)}],
+['Kleine Magellansche Wolke','galaxy','Lokale Gruppe',13.1867,-72.8286,ly(203e3),ly(9.5e3),{}],
+['Andromeda-Galaxie','galaxy','Lokale Gruppe',10.6847,41.2690,ly(2.5e6),ly(1.1e5),{iw:ly(1.8e5)}],
+['Dreiecksgalaxie','galaxy','Lokale Gruppe',23.4621,30.6599,ly(2.73e6),ly(3.05e4),{iw:ly(7.2e4)}],
+['Feuerradgalaxie','galaxy','Fernes Universum',210.8023,54.3489,ly(20.9e6),ly(8.5e4),{iw:ly(1.8e5)}],
+['Sombrerogalaxie','galaxy','Fernes Universum',189.9976,-11.6231,ly(31.1e6),ly(2.5e4),{iw:ly(6.7e4)}],
+['Messier 87','galaxy','Fernes Universum',187.7059,12.3911,ly(53.5e6),ly(6e4),{iw:ly(2.4e5)}],
+['M87*','bh','Fernes Universum',187.7059,12.3911,ly(53.5e6),1.92e13,{iw:2.5*5.2*1.92e13}],
+['Virgo-Haufen','cluster','Fernes Universum',187.7059,12.3911,ly(53.5e6),ly(7.5e6),{}],
+['Virgo-Superhaufen','region','Fernes Universum',187.7059,12.3911,ly(53.5e6),ly(5.5e7),{}],
+['Norma-Haufen','cluster','Fernes Universum',243.89,-60.87,comov(.0157),ly(6e6),{}],
+['Laniakea-Superhaufen','region','Fernes Universum',243.89,-60.87,comov(.0157),ly(2.6e8),{}],
+['Coma-Haufen','cluster','Fernes Universum',194.9531,27.9807,comov(.0231),ly(1e7),{}],
+['Perseus-Fische-Superhaufen','cluster','Fernes Universum',49.9507,41.5117,comov(.0179),ly(1e8),{}],
+['Shapley-Superhaufen','cluster','Fernes Universum',201.99,-31.50,comov(.048),ly(1e8),{}],
+['Sloan Große Mauer','wall','Fernes Universum',195,2,comov(.073),ly(6.9e8),{}],
+['3C 273','quasar','Fernes Universum',187.2779,2.0524,comov(.158),ly(5e4),{}],
+['Geschosshaufen','cluster','Fernes Universum',104.629,-55.946,comov(.296),ly(5e6),{}],
+['Hercules-Corona-Borealis-Mauer','wall','Fernes Universum',240,27,comov(1.8),ly(5e9),{}],
+['GN-z11','far','Fernes Universum',189.10604,62.24204,comov(10.6),ly(1.5e3),{}],
+['JADES-GS-z14-0','far','Fernes Universum',53.08294,-27.85563,comov(14.18),ly(800),{}]];
+for(const[n,t,cat,ra,de,d,r,x]of DS)reg(O({n,t,cat,p:radec(ra,de,d),r,imp:t==='galaxy'?8:t==='region'?7:6,...x}));
+const GC=byN['Sagittarius A*'].p;
+reg(O({n:'Milchstraße',t:'mw',cat:'Milchstraße',p:GC,r:ly(5e4),imp:9}));
+reg(O({n:'Lokale Gruppe',t:'region',cat:'Lokale Gruppe',p:mul(add(GC,byN['Andromeda-Galaxie'].p),.5),r:ly(5e6),imp:7}));
+reg(O({n:'Beobachtbares Universum',t:'edge',cat:'Fernes Universum',p:[0,0,0],r:4.40e26,imp:9}));
+const RANGE={sun:[0,ly(60)],planet:[0,200*AU],craft:[0,800*AU],belt:[0,ly(4)],nebula:[0,ly(6e3)],scl:[0,ly(6e4)],bh:[0,ly(6e4)],mw:[ly(2e3),ly(5e7)],galaxy:[0,ly(4e7)],cluster:[ly(2e6),ly(4e9)],region:[ly(1e6),ly(3e10)],wall:[ly(1e8),ly(6e10)],quasar:[ly(1e8),Infinity],far:[ly(1e9),Infinity],edge:[ly(3e9),Infinity]};
+const RGX={'Lokale Gruppe':[ly(8e5),ly(4e8)],'Virgo-Superhaufen':[ly(1.5e7),ly(5e9)],'Laniakea-Superhaufen':[ly(6e7),ly(3e10)],'Oortsche Wolke':[ly(.05),ly(30)],ISS:[0,1e8],'M87*':[0,ly(1)],'Sagittarius A*':[0,ly(6e4)]};
+for(const o of OBJ){o.rg=RGX[o.n]||RANGE[o.t]||[0,Infinity];if(o.t==='galaxy'&&o.cat==='Fernes Universum')o.rg=[0,ly(6e8)]}
+
+/* ---------- three.js ---------- */
+const gl=$('gl'),ov=$('ov'),ctx=ov.getContext('2d');
+const R3=new THREE.WebGLRenderer({canvas:gl,antialias:true});R3.setClearColor(0x04050a,1);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(55,1,1e-7,1e33);cam.up.set(0,0,1);
+let W=1,H=1,DPR=1,dirty=1;
+const V0={R:ly(1.5e5),az:-1.9,el:.95},V={T:GC.slice(),R:V0.R,az:V0.az,el:V0.el};
+let CP=[0,0,0];
+const LAY=[];const layer=(o3,A,u,ro)=>{o3.renderOrder=ro;o3.frustumCulled=false;scene.add(o3);const L={o3,A,u};LAY.push(L);return L};
+const SPR=[];
+const TL=new THREE.TextureLoader();
+const tex=k=>TL.load('img/'+k+(BODYIMG.has(k)?'.webp':'.jpg'),()=>{dirty=1});
+let CRED={};
+function canvasTex(draw,s=256){const c=document.createElement('canvas');c.width=c.height=s;draw(c.getContext('2d'),s);return new THREE.CanvasTexture(c)}
+const ringTex=canvasTex((g,s)=>{g.strokeStyle='#fff';g.lineWidth=2;g.setLineDash([6,8]);g.beginPath();g.arc(s/2,s/2,s/2-3,0,7);g.stroke()},512);
+const edgeTex=canvasTex((g,s)=>{const r=g.createRadialGradient(s/2,s/2,s*.40,s/2,s/2,s*.5);r.addColorStop(0,'rgba(255,138,115,0)');r.addColorStop(.75,'rgba(255,150,110,.55)');r.addColorStop(1,'rgba(255,138,115,0)');g.fillStyle=r;g.fillRect(0,0,s,s)},512);
+const shellTex=canvasTex((g,s)=>{const r=g.createRadialGradient(s/2,s/2,s*.02,s/2,s/2,s*.5);r.addColorStop(0,'rgba(160,180,255,0)');r.addColorStop(.7,'rgba(160,180,255,.10)');r.addColorStop(1,'rgba(160,180,255,0)');g.fillStyle=r;g.fillRect(0,0,s,s)});
+const fadeTex=canvasTex((g,s)=>{const r=g.createRadialGradient(s/2,s/2,s*.3,s/2,s/2,s*.5);r.addColorStop(0,'#fff');r.addColorStop(1,'#000');g.fillStyle=r;g.fillRect(0,0,s,s)});
+const glowTex=canvasTex((g,s)=>{const r=g.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);r.addColorStop(0,'rgba(255,240,210,1)');r.addColorStop(.2,'rgba(255,220,170,.35)');r.addColorStop(1,'rgba(255,200,150,0)');g.fillStyle=r;g.fillRect(0,0,s,s)});
+function sprite(o,map,w,h,ro,additive,kind,extra){const m=new THREE.SpriteMaterial(Object.assign({map,transparent:true,depthTest:false,depthWrite:false,blending:additive?THREE.AdditiveBlending:THREE.NormalBlending},extra||{}));
+ const s=new THREE.Sprite(m);s.renderOrder=ro;s.frustumCulled=false;scene.add(s);const S={s,o,w,h,kind};SPR.push(S);return S}
+function bodySprite(o){const fill=o.img==='saturn'?.96:.92,w=o.img==='saturn'?2.7355e8/fill:2*o.r/fill;o.spr=sprite(o,tex(o.img),w,w,20,false,'body')}
+for(const o of OBJ){if(!o.img||o.t==='mw')continue;if(BODYIMG.has(o.img))bodySprite(o);else if(o.iw)o.spr=sprite(o,tex(o.img),o.iw,o.iw,o.t==='galaxy'||o.t==='bh'?6:12,true,'img',{alphaMap:fadeTex})}
+sprite(SUN,glowTex,SUN.r*10,SUN.r*10,19,true,'glow');
+for(const o of OBJ)if(o.t==='region')sprite(o,ringTex,2*o.r,2*o.r,3,false,'ring',{color:0x9fb4ff,opacity:.45});
+{const o=byN['Beobachtbares Universum'];sprite(o,edgeTex,2*o.r/.8,2*o.r/.8,0,true,'edge')}
+{const o=byN['Oortsche Wolke'];sprite(o,shellTex,2*o.r,2*o.r,2,true,'shell')}
+// Milky Way illustration in the galactic plane (Sun-to-centre distance matched to 26,670 ly)
+const MWW=ly(137600),MWH=MWW*2071/1920;
+const mwMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,MWH/MWW),new THREE.MeshBasicMaterial({map:TL.load('img/mw1.jpg',()=>{dirty=1}),transparent:true,opacity:.9,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+mwMesh.rotation.z=-Math.PI/2;
+layer(mwMesh,[GC[0]+0.021*MWH,GC[1],0],MWW,4);
+const eclMat=new THREE.Matrix4().makeBasis(new THREE.Vector3(...ecl([1,0,0])),new THREE.Vector3(...ecl([0,1,0])),new THREE.Vector3(...ecl([0,0,1])));
+for(const b of BELTS.slice(0,2)){const m=new THREE.Mesh(new THREE.RingGeometry(b.r0/AU,b.r/AU,128,1),new THREE.MeshBasicMaterial({color:b.n[0]==='A'?0xc9b8a0:0x9fb4ff,transparent:true,opacity:.07,side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
+ m.applyMatrix4(eclMat);const g=new THREE.Group();g.add(m);b.L=layer(g,[0,0,0],AU,7)}
+const ORB=[];
+function orbitLine(o,anchor,unit,fn,col,op){const pts=[];for(let i=0;i<=256;i++){const v=fn(i/256*2*Math.PI);pts.push(v[0]/unit,v[1]/unit,v[2]/unit)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+ const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op,depthTest:false,depthWrite:false}));const L=layer(l,anchor,unit,8);L.orb=o;L.op=op;ORB.push(L);return L}
+for(const k in PEL)orbitLine(byN[k],[0,0,0],AU,E=>planetPos(k,E),0x9fb4ff,.35);
+
+/* ---------- point shaders ---------- */
+const VS=`attribute float mag;attribute vec3 col;uniform float uR,uLim,uPx,uD0,uOn;varying vec3 vC;varying float vA;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float D=max(length(mv.xyz)*uR,1.);float m=mag+5.*log(D/uD0)/2.302585;float f=pow(10.,-.4*(m-uLim));
+vA=clamp(f*1.3,0.,1.)*uOn;vC=col;gl_PointSize=vA<.02?0.:clamp(1.3+2.4*log(1.+f),1.3,11.)*uPx;gl_Position=projectionMatrix*mv;}`;
+const FS=`varying vec3 vC;varying float vA;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float a=smoothstep(.5,.05,d);gl_FragColor=vec4(vC*a*vA,1.);}`;
+const XVS=`uniform float uR,uPx,uView,uOn;varying float vA;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float D=length(mv.xyz)*uR;vA=clamp(1.5-D/(uView*25.),0.,1.)*uOn;gl_PointSize=vA<.02?0.:7.*uPx;gl_Position=projectionMatrix*mv;}`;
+const XFS=`varying float vA;void main(){float d=length(gl_PointCoord-.5);if(d>.5||d<.3)discard;gl_FragColor=vec4(vec3(.37,.88,.78)*vA,1.);}`;
+const pointsMat=(vs,fs,u)=>new THREE.ShaderMaterial({vertexShader:vs,fragmentShader:fs,uniforms:u,transparent:true,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending});
+function bv2rgb(bv){bv=clamp(bv,-.4,2);const t=4600*(1/(.92*bv+1.7)+1/(.92*bv+.62))/100;
+ const r=t<=66?255:329.7*Math.pow(t-60,-.1332),g=t<=66?99.47*Math.log(t)-161.1:288.1*Math.pow(t-60,-.0755),b=t>=66?255:t<=19?0:138.5*Math.log(t-10)-305;return[clamp(r,0,255)/255,clamp(g,0,255)/255,clamp(b,0,255)/255]}
+let STAR=null,GAL=null,EXO=[],EXL=null,SNAMES=null,GNAMES=null;
+
+/* ---------- camera & frame update ---------- */
+function camPos(){const c=Math.cos(V.el);return add(V.T,[c*Math.cos(V.az)*V.R,c*Math.sin(V.az)*V.R,Math.sin(V.el)*V.R])}
+const tanF=Math.tan(55/2*DEG);
+const pxPerM=D=>H/(2*tanF*D);
+const MXL=()=>Math.max(W,H);
+const sv=new THREE.Vector3();
+function toScreen(p){const R=V.R;sv.set((p[0]-CP[0])/R,(p[1]-CP[1])/R,(p[2]-CP[2])/R);sv.applyMatrix4(cam.matrixWorldInverse);if(sv.z>-1e-12)return null;const d=-sv.z;sv.applyMatrix4(cam.projectionMatrix);return[(sv.x+1)/2*W,(1-sv.y)/2*H,d*R]}
+const starFade=()=>clamp(1-Math.log10(Math.max(V.R/ly(3e3),1))/Math.log10(5),0,1);
+const starLim=()=>6.5+5*Math.log10(Math.max(V.R/PC,1));
+const galLim=()=>8.5+5*Math.log10(Math.max(V.R/(3*MPC),1));
+function update(){
+ CP=camPos();const R=V.R;
+ cam.position.set(0,0,0);const off=sub(V.T,CP);cam.lookAt(off[0]/R,off[1]/R,off[2]/R);cam.updateMatrixWorld();
+ for(const L of LAY){L.o3.position.set((L.A[0]-CP[0])/R,(L.A[1]-CP[1])/R,(L.A[2]-CP[2])/R);L.o3.scale.setScalar(L.u/R)}
+ const showI=$('lI').checked,M=MXL();
+ for(const S of SPR){const o=S.o,D=len(sub(o.p,CP)),px=S.w*pxPerM(D);let vis=px>2.5&&px<40*M,op=1;
+  if(S.kind==='body'||S.kind==='img')vis=vis&&showI;
+  if(S.kind==='img')op=o.t==='galaxy'||o.t==='bh'?clamp((px-3)/20,0,1):clamp((px-3)/30,0,1)*clamp(3-px/M/3,0,1);
+  if(S.kind==='ring')vis=px>40&&px<4*M&&D>o.r*1.3&&R>o.r*.2;
+  if(S.kind==='edge')vis=px>20&&px<20*M;
+  if(S.kind==='shell')vis=px>30&&px<6*M;
+  if(S.kind==='glow')vis=px>3;
+  S.s.visible=vis;if(!vis)continue;if(S.kind==='img')S.s.material.opacity=op;
+  S.s.position.set((o.p[0]-CP[0])/R,(o.p[1]-CP[1])/R,(o.p[2]-CP[2])/R);S.s.scale.set(S.w/R,S.h/R,1)}
+ const mwPx=MWW*pxPerM(len(sub(GC,CP)));mwMesh.visible=showI&&mwPx>20;mwMesh.material.opacity=.9*clamp((mwPx-20)/80,0,1)*clamp(1.6-Math.log10(Math.max(1,R/ly(6e5))),0,1)*clamp(R/ly(2500)-.2,0,1);
+ for(const L of ORB){const px=(L.orb.orbR||AU)*pxPerM(len(sub(L.A,CP)));L.o3.visible=$('lO').checked&&px>10&&px<40*M;L.o3.material.opacity=L.op*clamp(px/60,0,1)*clamp(2-px/(4*M),0,1)}
+ for(const b of BELTS.slice(0,2)){const px=b.r*pxPerM(len(CP));b.L.o3.visible=px>30&&px<20*M}
+ if(STAR){const u=STAR.material.uniforms;u.uR.value=R;u.uLim.value=starLim();u.uPx.value=DPR;u.uOn.value=$('lS').checked?starFade():0}
+ if(GAL){const u=GAL.material.uniforms;u.uR.value=R;u.uLim.value=galLim();u.uPx.value=DPR;u.uOn.value=$('lG').checked?1:0}
+ if(EXL){const u=EXL.material.uniforms;u.uR.value=R;u.uPx.value=DPR;u.uView.value=R;u.uOn.value=$('lX').checked&&R<ly(3e4)?1:0}}
+
+/* ---------- overlay: dots & labels ---------- */
+let labels=[],hits=[],sel=null;
+const DOTC={planet:'#e8e2d0',dwarf:'#c9b9a8',moon:'#b9bcc8',craft:'#ffffff',sun:'#fff3d0',nebula:'#ff9fb0',scl:'#c8d6ff',bh:'#ffb070',galaxy:'#dfe6ff',quasar:'#d8e4ff',far:'#ffb3a6'};
+function overlay(){
+ ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);labels=[];hits=[];
+ const showL=$('lL').checked,sl=starLim(),gll=galLim(),M=MXL();
+ const occ=[];for(const S of SPR){if(S.kind!=='body'||!S.s.visible)continue;const s=toScreen(S.o.p);if(!s)continue;const pr=S.o.r*pxPerM(s[2]);if(pr>6)occ.push([s[0],s[1],pr,s[2],S.o])}
+ for(const o of OBJ){
+  const D=len(sub(o.p,CP));let ok;
+  if(o.t==='star'){if(!$('lS').checked&&o!==sel)continue;ok=V.R<ly(4e3)&&V.R>ly(.05)&&o.M+5*Math.log10(D/(10*PC))<Math.min(sl-1.2,12)}
+  else if(o.t==='gx'){if(!$('lG').checked&&o!==sel)continue;ok=V.R>ly(3e5)&&o.M+5*Math.log10(D/(10*PC))<gll-1.5}
+  else if(o.t==='exo')ok=false;
+  else if(o.t==='moon'){const op=o.a*pxPerM(len(sub(o.par.p,CP)));ok=o.r>1e5?D<o.a*40:op>(o.r>5e3?15:60)&&op<(o.r>5e3?6:1.5)*M}
+  else if(o.t==='dwarf')ok=D<Math.max(3*o.a,150*AU);
+  else ok=D>o.rg[0]&&D<o.rg[1];
+  if(!ok&&o!==sel)continue;
+  const s=toScreen(o.p);if(!s)continue;const[x,y]=s;if(x<-60||x>W+60||y<-60||y>H+60)continue;
+  if(occ.some(c=>c[4]!==o&&s[2]>c[3]&&Math.hypot(x-c[0],y-c[1])<c[2]))continue;
+  const pr=(o.r||0)*pxPerM(D),spr=o.spr&&o.spr.s.visible,big=o.t==='region'||o.t==='edge'||o.t==='belt';
+  if(!spr&&DOTC[o.t]){ctx.fillStyle=DOTC[o.t];ctx.beginPath();ctx.arc(x,y,o.t==='planet'||o.t==='sun'?2.6:1.8,0,7);ctx.fill()}
+  if((o.t==='cluster'||o.t==='wall')&&pr<M*.6){ctx.strokeStyle='rgba(255,226,196,.55)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,clamp(pr,4,M),0,7);ctx.stroke()}
+  if(!big)hits.push({x,y,r:spr?pr:0,o});
+  if(showL||o===sel)labels.push({t:nm(o),x,y:big&&pr>40?y-Math.min(pr,M)-8:y+Math.max(spr?pr:0,3)+15,imp:o===sel?40:(o.imp||3),o,col:o===sel?'#fc3d21':big?'#b8c6ff':o.t==='moon'?'#c9cede':'#f3f4fa',f:((o.imp||0)>=7?'600 14px':'500 13px')+' Inter,system-ui,sans-serif'})}
+ if(sel&&sel.t==='exo'){const s=toScreen(sel.p);if(s){const k=pxPerM(s[2]);ctx.strokeStyle='#5fe0c8';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(s[0],s[1],5,0,7);ctx.stroke();
+  for(const p of sel.pl){if(!p[1])continue;const r=p[1]*AU*k;if(r<4||r>3*M)continue;ctx.strokeStyle='rgba(95,224,200,.55)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(s[0],s[1],r,0,7);ctx.stroke();ctx.fillStyle='#5fe0c8';ctx.beginPath();ctx.arc(s[0]+r,s[1],2.5,0,7);ctx.fill();labels.push({t:p[0],x:s[0]+r,y:s[1]-8,imp:35,o:sel,col:'#5fe0c8',f:'500 12px Inter,system-ui,sans-serif'})}}}
+ {const s=toScreen(EARTH.p),D=len(sub(EARTH.p,CP));if(s&&EARTH.r*pxPerM(D)<4){ctx.strokeStyle='#fc3d21';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(s[0],s[1],7,0,7);ctx.stroke();labels.push({t:L('Du bist hier','You are here'),x:s[0],y:s[1]-13,imp:30,o:EARTH,col:'#fc3d21',f:'600 13px Inter,system-ui,sans-serif'})}}
+ if(sel){const s=toScreen(sel.p);if(s){const pr=(sel.r||0)*pxPerM(s[2]);if(pr<M*.3){ctx.strokeStyle='rgba(252,61,33,.95)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(s[0],s[1],Math.max(pr+6,11),0,7);ctx.stroke()}
+  if(sel.id==null)labels.push({t:nm(sel),x:s[0],y:s[1]+Math.max(pr,3)+16,imp:40,o:sel,col:'#fc3d21',f:'600 14px Inter,system-ui,sans-serif'})}}
+ labels.sort((a,b)=>b.imp-a.imp);const placed=[];ctx.textAlign='center';ctx.lineJoin='round';
+ for(const l of labels){if(placed.length>150)break;ctx.font=l.f;const w=ctx.measureText(l.t).width,b=[l.x-w/2-3,l.y-13,w+6,18];
+  if(b[0]>W||b[0]+b[2]<0||b[1]>H||b[1]+b[3]<0)continue;
+  if(placed.some(q=>!(b[0]>q[0]+q[2]||b[0]+b[2]<q[0]||b[1]>q[1]+q[3]||b[1]+b[3]<q[1])))continue;
+  placed.push(b);ctx.lineWidth=4;ctx.strokeStyle='rgba(4,5,10,.85)';ctx.strokeText(l.t,l.x,l.y);ctx.fillStyle=l.col;ctx.fillText(l.t,l.x,l.y);hits.push({box:b,o:l.o})}}
+
+/* ---------- picking ---------- */
+function pickCat(mx,my){let best=null,bd=9;
+ const chk=(p,mk)=>{const s=toScreen(p);if(!s)return;const d=Math.hypot(s[0]-mx,s[1]-my);if(d<bd){bd=d;best=mk}};
+ if(EXL&&$('lX').checked&&V.R<ly(3e4))for(const o of EXO){if(len(sub(o.p,CP))>V.R*30)continue;chk(o.p,{k:'o',o})}
+ if(best)return best;
+ if(STAR&&$('lS').checked&&starFade()>.3){const a=STAR.data,sl=starLim();for(let i=0;i<a.length;i+=5){const p=[a[i]*PC,a[i+1]*PC,a[i+2]*PC];if(a[i+3]+5*Math.log10(len(sub(p,CP))/(10*PC))>sl)continue;chk(p,{k:'s',i:i/5})}}
+ if(GAL&&$('lG').checked){const a=GAL.data,g2=galLim();for(let i=0;i<a.length;i+=4){const p=[a[i]*MPC,a[i+1]*MPC,a[i+2]*MPC];if(a[i+3]+5*Math.log10(len(sub(p,CP))/(10*PC))>g2)continue;chk(p,{k:'g',i:i/4})}}
+ return best}
+const starObj=i=>{const a=STAR.data;return OBJ.find(o=>o.t==='star'&&o.si===i)||{n:'Stern',t:'star',p:[a[i*5]*PC,a[i*5+1]*PC,a[i*5+2]*PC],M:a[i*5+3],si:i}};
+const galObj=i=>{const a=GAL.data;return OBJ.find(o=>o.t==='gx'&&o.gi===i)||{n:'Galaxie',t:'gx',p:[a[i*4]*MPC,a[i*4+1]*MPC,a[i*4+2]*MPC],M:a[i*4+3],gi:i}};
+function pick(mx,my){
+ for(let i=hits.length-1;i>=0;i--){const h=hits[i];if(h.box&&mx>=h.box[0]&&mx<=h.box[0]+h.box[2]&&my>=h.box[1]&&my<=h.box[1]+h.box[3])return h.o}
+ let best=null,bd=Infinity;for(const h of hits){if(h.box)continue;const d=Math.hypot(h.x-mx,h.y-my);if(d<Math.max(12,h.r)&&d<bd){bd=d;best=h.o}}if(best)return best;
+ const c=pickCat(mx,my);if(!c)return null;return c.k==='o'?c.o:c.k==='s'?starObj(c.i):galObj(c.i)}
+
+/* ---------- flight ---------- */
+function zpath(w0,w1,u1){const p=1.4,p2=p*p,p4=p2*p2;
+ if(u1<1e-9*Math.max(w0,w1)){const k=w1<w0?-1:1,S=Math.abs(Math.log(w1/w0))/p;return{S,u:()=>0,w:s=>w0*Math.exp(k*p*s)}}
+ const b0=(w1*w1-w0*w0+p4*u1*u1)/(2*w0*p2*u1),b1=(w1*w1-w0*w0-p4*u1*u1)/(2*w1*p2*u1),r0=-Math.asinh(b0),r1=-Math.asinh(b1);
+ return{S:(r1-r0)/p,u:s=>w0/p2*Math.sinh(p*s)/Math.cosh(p*s+r0),w:s=>w0*Math.cosh(r0)/Math.cosh(p*s+r0)}}
+function viewOf(o){if(o.t==='exo')return Math.max(4*Math.max(0,...o.pl.map(p=>p[1]||0)),.1)*AU*2.2;
+ if(o.t==='star')return o.r?Math.max(o.r*8,ly(.02)):ly(.3);if(o.t==='gx')return ly(3e5);if(o.t==='edge')return o.r*3.2;if(o.t==='mw')return ly(1.6e5);
+ if(o.n==='Saturn')return o.r*9;if(o.t==='belt')return o.r*3;if(o.t==='craft')return o.r*20;if(o.t==='sun')return o.r*5;
+ if(o.spr&&o.spr.kind==='body')return o.r*4.5;if(o.iw)return o.iw*1.4;if(o.t==='moon'||o.t==='dwarf')return Math.max((o.r||2e3)*6,1e4);return o.r*3}
+let fl=null;const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function flyTo(o){sel=o;showInfo(o);const R1=clamp(viewOf(o),20,1.4e27),d=sub(o.p,V.T),u1=len(d);
+ fl={T0:V.T.slice(),T1:o.p.slice(),R1,dir:u1?mul(d,1/u1):[0,0,0],P:zpath(V.R,R1,u1),Q:zpath(R1,V.R,u1),t0:performance.now()};fl.dur=RM?1:clamp(900+fl.P.S*120,1200,9000);dirty=1}
+function stepFlight(now){const t=(now-fl.t0)/fl.dur;
+ if(t>=1){V.T=fl.T1.slice();V.R=fl.R1;if(fl.az1!=null){V.az=fl.az1;V.el=fl.el1}fl=null;return}
+ const e=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,S=fl.P.S,s=e*S;
+ if(fl.az1!=null){let da=((fl.az1-fl.az0)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI;V.az=fl.az0+da*e;V.el=fl.el0+(fl.el1-fl.el0)*e}
+ if(s<S/2){V.T=add(fl.T0,mul(fl.dir,fl.P.u(s)));V.R=fl.P.w(s)}else{const sr=S-s;V.T=sub(fl.T1,mul(fl.dir,fl.Q.u(sr)));V.R=fl.Q.w(sr)}}
+
+/* ---------- text output ---------- */
+const nf=(v,s=3)=>v.toLocaleString(LOC(),{maximumSignificantDigits:s});
+function fmtLen(m){if(m<1e3)return nf(m)+' m';if(m<1e9)return nf(m/1e3,4)+' km';if(m<1e12)return nf(m/1e9)+L(' Mio. km',' million km');if(m<.2*LY)return nf(m/AU)+L(' AE',' AU');
+ const l=m/LY,one=nf(l)==='1';if(l<1e6)return nf(l)+(one?L(' Lichtjahr',' light year'):L(' Lichtjahre',' light years'));if(l<1e9)return nf(l/1e6)+L(' Mio. Lichtjahre',' million light years');return nf(l/1e9)+L(' Mrd. Lichtjahre',' billion light years')}
+function fmtTime(s){if(s<90)return nf(s)+L(' Sekunden',' seconds');if(s<5400)return nf(s/60)+L(' Minuten',' minutes');if(s<172800)return nf(s/3600)+L(' Stunden',' hours');if(s<YR)return nf(s/86400)+L(' Tage',' days');
+ const y=s/YR;if(y<1e6)return nf(y)+L(' Jahre',' years');if(y<1e9)return nf(y/1e6)+L(' Mio. Jahre',' million years');if(y<1e12)return nf(y/1e9)+L(' Mrd. Jahre',' billion years');return nf(y/1e12)+L(' Billionen Jahre',' trillion years')}
+const unent=s=>{const t=document.createElement('textarea');t.innerHTML=s||'';return t.value};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let namesP=null;const ensureNames=()=>namesP||(namesP=Promise.all([fetch('data/stars.txt').then(r=>r.text()),fetch('data/galaxies.txt').then(r=>r.text())]).then(([a,b])=>{SNAMES=a.split('\n');GNAMES=b.split('\n')}));
+function credit(k){const c=CRED[k];if(!c)return'';return`<figure><img src="img/${esc(c.f)}" alt=""><figcaption>${ILLK.has(k)?L('Illustration, kein Foto. ','Illustration, not a photo. '):''}${L('Bild','Image')}: ${esc(unent(c.artist))} · <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.lic||'Lizenz')}</a></figcaption></figure>`}
+
+/* ---------- relativistic trip ---------- */
+const TRIP={m:'g',i:640,rt:false};
+const xOf=i=>10**(-3.556+4.334*i/1000);              // x = -log10(1-beta)
+const iOf=b=>clamp(Math.round((Math.log10(-Math.log10(1-b))+3.556)/4.334*1000),0,1000);
+function betaTxt(x){const b=1-10**-x;if(b<.01)return nf(b*100,2)+' %';if(b<.999)return nf(b*100,3)+' %';return(b*100).toLocaleString(LOC(),{maximumFractionDigits:Math.min(12,Math.ceil(x))})+' %'}
+function trip(d){const a=9.81;let t,tau,g,bt;
+ if(TRIP.m==='g'){const D=d/2;t=2*Math.sqrt((D/C)**2+2*D/a);g=1+a*D/C**2;tau=2*(C/a)*Math.acosh(g);const b=Math.sqrt(1-1/(g*g));bt=b>.999?betaTxt(-Math.log10(1/(2*g*g))):betaTxt(-Math.log10(1-b))}
+ else{const x=xOf(TRIP.i),om=10**-x,b=1-om;t=d/(b*C);g=1/Math.sqrt(om*(1+b));tau=t/g;bt=betaTxt(x)}
+ if(TRIP.rt){t*=2;tau*=2}
+ const yr=NOW.getFullYear()+t/YR;
+ const rows=[[TRIP.m==='g'?L('Höchstgeschwindigkeit','Top speed'):L('Geschwindigkeit','Speed'),bt+L(' der Lichtgeschwindigkeit',' of the speed of light')],
+  [L('Zeitdehnung (Lorentz-Faktor)','Time dilation (Lorentz factor)'),g<1.0001?L('kaum messbar','barely measurable'):nf(g,g<10?3:4)+L('-fach','×')],
+  [TRIP.rt?L('Rückkehr zur Erde','Back on Earth'):L('Ankunft, Erdkalender','Arrival, Earth calendar'),yr<1e7?L('Jahr ','year ')+Math.round(yr).toLocaleString(LOC(),{useGrouping:yr>=1e4}):L('in rund ','in about ')+fmtTime(t)]];
+ let html=`<p class="tx">${L('An Bord vergehen','Time on board')}</p><p class="big">${esc(fmtTime(tau))}</p><p class="tx">${L('Auf der Erde vergehen','Time on Earth')}</p><p class="big">${esc(fmtTime(t))}</p>`+
+  `<dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+ const notes=[];
+ if(TRIP.m==='g')notes.push(L('Gerechnet mit 1 g: die halbe Strecke beschleunigen, dann abbremsen. 1 g fühlt sich an wie die Schwerkraft auf der Erde. Der Treibstoffbedarf wäre mit heutiger Technik unerreichbar.','Calculated at 1 g: accelerate for half the distance, then decelerate. 1 g feels like gravity on Earth. The fuel needed is far beyond today’s technology.'));
+ else notes.push(L('Gerechnet mit konstanter Geschwindigkeit, ohne Beschleunigungsphase. Zum Vergleich: Die schnellste Raumsonde bisher, Parker Solar Probe, erreichte rund 0,064 % der Lichtgeschwindigkeit.','Calculated at constant speed, without acceleration. For comparison: the fastest spacecraft so far, Parker Solar Probe, reached about 0.064 % of the speed of light.'));
+ notes.push(L('Spezielle Relativitätstheorie (Albert Einstein, 1905): Je näher ein Raumschiff der Lichtgeschwindigkeit kommt, desto langsamer vergeht an Bord die Zeit im Vergleich zur Erde. Wer zurückkehrt, ist jünger als die Daheimgebliebenen (Zwillingsparadoxon).','Special relativity (Albert Einstein, 1905): the closer a spaceship gets to the speed of light, the slower time passes on board compared with Earth. Travellers who return are younger than those who stayed home (twin paradox).'));
+ if(d>ly(16.7e9))notes.push(L('Achtung: Dieses Ziel ist unerreichbar, selbst mit Lichtgeschwindigkeit. Es liegt jenseits des kosmischen Ereignishorizonts (rund 16,7 Mrd. Lichtjahre), weil sich das Universum immer schneller ausdehnt. Die Zahlen oben gelten nur für ein gedachtes, nicht expandierendes Universum.','Note: this destination can never be reached, not even at the speed of light. It lies beyond the cosmic event horizon (about 16.7 billion light years) because the expansion of the universe is accelerating. The numbers above apply only to an imaginary, non-expanding universe.'));
+ else if(d>ly(3e8))notes.push(L('Bei so großen Entfernungen dehnt sich das Universum während der Reise merklich aus. Das ist hier nicht eingerechnet; die echte Reise dauerte länger.','Over such distances the universe expands noticeably during the trip. This is not included here; the real journey would take longer.'));
+ return html+notes.map(n=>`<p class="note">${esc(n)}</p>`).join('')}
+function tripBlock(d){return`<div class="trip"><h3>${L('Mit dem Raumschiff dorthin','Fly there by spaceship')}</h3><div class="seg" role="group" aria-label="${L('Antrieb','Propulsion')}"><button id="tmg" aria-pressed="${TRIP.m==='g'}">${L('1 g Schub','1 g thrust')}</button><button id="tmv" aria-pressed="${TRIP.m==='v'}">${L('Feste Geschwindigkeit','Constant speed')}</button><button id="tmp">${L('Wie Parker-Sonde','Like Parker probe')}</button></div>`+
+ `<div id="tvw" ${TRIP.m==='v'?'':'hidden'}><label for="tv">${L('Geschwindigkeit','Speed')}: <span id="tvl">${betaTxt(xOf(TRIP.i))}</span> ${L('der Lichtgeschwindigkeit','of the speed of light')}</label><input type="range" id="tv" min="0" max="1000" value="${TRIP.i}"></div>`+
+ `<label class="chk"><input type="checkbox" id="trt" ${TRIP.rt?'checked':''}>${L('Hin und zurück','Round trip')}</label><div id="tro">${trip(d)}</div></div>`}
+function bindTrip(d){const re=()=>{$('tro').innerHTML=trip(d);$('tmg').setAttribute('aria-pressed',TRIP.m==='g');$('tmv').setAttribute('aria-pressed',TRIP.m==='v');$('tvw').hidden=TRIP.m!=='v';$('tvl').textContent=betaTxt(xOf(TRIP.i))};
+ $('tmg').onclick=()=>{TRIP.m='g';re()};$('tmv').onclick=()=>{TRIP.m='v';re()};$('tmp').onclick=()=>{TRIP.m='v';TRIP.i=iOf(.00064);$('tv').value=TRIP.i;re()};
+ $('tv').oninput=e=>{TRIP.i=+e.target.value;re()};$('trt').onchange=e=>{TRIP.rt=e.target.checked;re()}}
+
+async function showInfo(o){$('info').hidden=false;const rows=[];let extra='',note='';
+ const d=len(sub(o.p,EARTH.p)),inside=o.t==='edge'||['Milchstraße','Lokale Gruppe','Virgo-Superhaufen','Laniakea-Superhaufen'].includes(o.n)||o.t==='belt';
+ $('iN').textContent=nm(o);$('iT').textContent=typ(o.t);
+ if(o.t==='star'||o.t==='gx'){$('iB').textContent=L('Lade Katalogdaten …','Loading catalogue data …');await ensureNames();if(sel!==o)return}
+ const DE=L('Entfernung zur Erde','Distance from Earth');
+ if(o===EARTH)rows.push([L('Entfernung','Distance'),L('Hier bist du','You are here')]);
+ else if(inside)rows.push([DE,o.t==='belt'&&o.n!=='Oortsche Wolke'?L('im Sonnensystem','in the Solar System'):L('Du bist mittendrin','You are inside it')]);
+ else{rows.push([DE,(d>ly(1e4)?'≈ ':'')+fmtLen(d)]);if(d<ly(1e9))rows.push([L('Licht braucht','Light takes'),fmtTime(d/C)])}
+ if(o.r&&o.t!=='star'&&o.t!=='exo'&&o.t!=='belt')rows.push([o.t==='bh'?L('Schwarzschild-Radius','Schwarzschild radius'):L('Durchmesser','Diameter'),fmtLen(o.t==='bh'?o.r:2*o.r)]);
+ if(o.t==='moon'){rows.push([L('Umkreist','Orbits'),nm(o.par)],[L('Bahnradius','Orbital radius'),fmtLen(o.a)],[L('Umlaufzeit','Orbital period'),nf(o.P)+L(' Tage',' days')]);if(!o.r)rows.push([L('Größe','Size'),L('unbekannt (meist wenige km)','unknown (usually a few km)')]);note=L('Bahndaten: NASA/JPL. Stellung auf der Bahn näherungsweise berechnet.','Orbital data: NASA/JPL. Position on the orbit is approximate.')}
+ if(o.t==='planet'||o.t==='dwarf')note=L('Position berechnet für den ','Position calculated for ')+NOW.toLocaleDateString(LOC())+L(' aus Bahnelementen von NASA/JPL.',' from NASA/JPL orbital elements.');
+ if(o.t==='star'&&o.si!=null){const p=SNAMES[o.si].split('|');if(o.id==null)o.n=p[0];if(p[1])rows.push([L('Katalog','Catalogue'),p[1]]);if(p[2])rows.push([L('Spektraltyp','Spectral type'),p[2]]);rows.push([L('Helligkeit von der Erde','Brightness from Earth'),nf(+p[3])+' mag'],[L('Leuchtkraft','Luminosity'),nf(10**(-.4*(o.M-4.83)))+L('-mal die Sonne','× the Sun')]);note=L('Daten: HYG-Sternkatalog (Hipparcos, Yale, Gliese).','Data: HYG star catalogue (Hipparcos, Yale, Gliese).')}
+ if(o.t==='gx'&&o.gi!=null){const p=GNAMES[o.gi].split('|');if(o.id==null)o.n=p[0]||('2MASX J'+p[1]);rows.push([L('Fluchtgeschwindigkeit','Recession velocity'),nf(+p[2],4)+' km/s']);note=L('Daten: 2MASS Redshift Survey. Entfernung aus der Rotverschiebung (Hubble-Gesetz), Unsicherheit etwa 10 bis 20 %.','Data: 2MASS Redshift Survey. Distance from redshift (Hubble’s law), uncertainty about 10 to 20 %.')}
+ if(o.t==='exo'){rows.push([L('Planeten','Planets'),String(o.pl.length)]);if(o.sp)rows.push([L('Spektraltyp','Spectral type'),o.sp]);
+  extra=`<table><tr><th>${L('Planet','Planet')}</th><th>${L('Abstand','Distance')}</th><th>${L('Größe','Size')}</th><th>${L('Entdeckt','Found')}</th></tr>${o.pl.map(p=>`<tr><td>${esc(p[0])}</td><td>${p[1]?esc(nf(p[1]))+L(' AE',' AU'):'–'}</td><td>${p[2]?esc(nf(p[2]))+L(' × Erde',' × Earth'):p[3]?esc(nf(p[3]))+L(' Erdmassen',' Earth masses'):'–'}</td><td>${esc(p[5])}</td></tr>`).join('')}</table>`;
+  note=L('Daten: NASA Exoplanet Archive. Die Bahnen sind kreisförmig und von vorn gezeichnet; ihre echte Neigung ist meist unbekannt.','Data: NASA Exoplanet Archive. Orbits are drawn as face-on circles; their real inclination is usually unknown.')}
+ $('iN').textContent=nm(o);
+ const canTrip=o!==EARTH&&!inside&&d>1e6,tx=txt(o);
+ $('iB').innerHTML=(o.img?credit(o.img):'')+(tx?`<p class="tx">${esc(tx)}</p>`:'')+`<dl>${rows.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`+extra+(note?`<p class="note">${esc(note)}</p>`:'')+(canTrip?tripBlock(d):'');
+ if(canTrip)bindTrip(d);
+ $('wt').textContent=nm(o);dirty=1}
+
+/* ---------- list & search ---------- */
+const CATS=['Sonnensystem','Milchstraße','Lokale Gruppe','Fernes Universum'],CATE={Sonnensystem:'Solar System','Milchstraße':'Milky Way','Lokale Gruppe':'Local Group','Fernes Universum':'Distant universe'};
+const FEAT=new Set(['Sirius','Proxima Centauri','Alpha Centauri A','Barnards Pfeilstern','Wolf 359','Epsilon Eridani','Prokyon','Tau Ceti','Altair','Wega','Arktur','Aldebaran','Polarstern','Beteigeuze','Rigel','TRAPPIST-1','Kepler-452','55 Cnc']);
+function destBtn(o){const b=document.createElement('button');b.className='dest';const a=document.createElement('span');a.textContent=nm(o);const s=document.createElement('small');s.textContent=typ(o.t);b.append(a,s);b.onclick=()=>{flyTo(o);if(innerWidth<=760)setList(false)};return b}
+function renderList(){const Ls=$('list');Ls.textContent='';
+ for(const c of CATS){const h=document.createElement('h3');h.textContent=L(c,CATE[c]);Ls.append(h);
+  for(const o of OBJ)if((o.cat===c&&o.t!=='moon'&&o.t!=='star'&&o.t!=='gx'&&o.t!=='exo')||(c==='Sonnensystem'&&o.t==='moon'&&o.r>2e5)||(c==='Milchstraße'&&(o.t==='star'||o.t==='exo')&&FEAT.has(o.n)&&byN[o.n]===o))Ls.append(destBtn(o))}}
+let qT=0;
+function search(){const q=$('q').value.trim().toLowerCase();if(!q){renderList();return}
+ const Ls=$('list');Ls.textContent='';const res=OBJ.filter(o=>o.n.toLowerCase().includes(q)||nm(o).toLowerCase().includes(q)).slice(0,60);res.forEach(o=>Ls.append(destBtn(o)));
+ const fin=()=>{if(!Ls.children.length){const p=document.createElement('p');p.textContent=L('Nichts gefunden.','Nothing found.');Ls.append(p)}};
+ if(!(res.length<60&&q.length>1&&STAR&&GAL))return fin();
+ ensureNames().then(()=>{if($('q').value.trim().toLowerCase()!==q)return;let k=0;
+  for(let i=0;i<SNAMES.length&&k<30;i++){if(SNAMES[i].toLowerCase().includes(q)&&!OBJ.some(o=>o.si===i)){const o=starObj(i);const p=SNAMES[i].split('|');o.n=p[0]+(p[1]?' ('+p[1]+')':'');Ls.append(destBtn(o));k++}}
+  for(let i=0;i<GNAMES.length&&k<50;i++){if(GNAMES[i].toLowerCase().includes(q)&&!OBJ.some(o=>o.gi===i)){const o=galObj(i);const p=GNAMES[i].split('|');o.n=p[0]||'2MASX J'+p[1];Ls.append(destBtn(o));k++}}
+  fin()})}
+$('q').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(search,180)});
+function setList(on){$('side').hidden=!on;$('bList').setAttribute('aria-pressed',on)}
+$('bList').onclick=()=>setList($('side').hidden);
+$('bHome').onclick=()=>flyTo(EARTH);
+$('bReset').onclick=resetView;
+function resetView(){sel=null;$('info').hidden=true;$('cred').hidden=true;$('q').value='';renderList();for(const id of['lS','lX','lG','lI','lO','lL'])$(id).checked=true;$('wt').textContent=nm(byN['Milchstraße']);
+ const d=sub(GC,V.T),u1=len(d);fl={T0:V.T.slice(),T1:GC.slice(),R1:V0.R,dir:u1?mul(d,1/u1):[0,0,0],P:zpath(V.R,V0.R,u1),Q:zpath(V0.R,V.R,u1),t0:performance.now(),az0:V.az,el0:V.el,az1:V0.az,el1:V0.el};fl.dur=RM?1:clamp(900+fl.P.S*120,1200,9000);dirty=1}
+$('bRand').onclick=()=>{const c=OBJ.filter(o=>!['belt','gx','moon'].includes(o.t)&&(o.t!=='exo'||Math.random()<.01)&&(o.t!=='star'||Math.random()<.2));flyTo(c[Math.floor(Math.random()*c.length)])};
+$('x').onclick=()=>{$('info').hidden=true;sel=null;dirty=1};
+$('bCred').onclick=()=>{$('cred').hidden=false};$('cx').onclick=()=>{$('cred').hidden=true};
+for(const b of document.querySelectorAll('#bLang .fl'))b.onclick=()=>{if(LANG===b.dataset.l)return;LANG=b.dataset.l;try{localStorage.setItem('uk-lang',LANG)}catch(e){}applyLang()};
+function applyLang(){document.documentElement.lang=LANG;for(const el of document.querySelectorAll('[data-i]')){const k=I18N[el.dataset.i];el.textContent=L(k[0],k[1])}
+ for(const el of document.querySelectorAll('[data-ia]')){const k=I18N[el.dataset.ia];el.setAttribute('aria-label',L(k[0],k[1]))}
+ $('q').placeholder=L('Suchen: Stern, Galaxie, Mond, Exoplanet …','Search: star, galaxy, moon, exoplanet …');$('dt').textContent=NOW.toLocaleDateString(LOC());
+ for(const f of document.querySelectorAll('#bLang .fl'))f.setAttribute('aria-pressed',f.dataset.l===LANG);
+ if(STAR)search();else renderList();if(Object.keys(CRED).length)buildCred();if(sel&&!$('info').hidden)showInfo(sel);if(!sel)$('wt').textContent=nm(byN['Milchstraße']);dirty=1}
+for(const id of['lS','lX','lG','lI','lO','lL'])$(id).onchange=()=>{dirty=1};
+
+/* ---------- input ---------- */
+function zoom(f){const mn=sel&&len(sub(sel.p,V.T))<1&&sel.r&&sel.t!=='star'?sel.r*1.2:20;V.R=clamp(V.R*f,mn,1.4e27);dirty=1}
+for(const el of[gl,ov])el.addEventListener('contextmenu',e=>e.preventDefault());
+ov.addEventListener('wheel',e=>{e.preventDefault();fl=null;zoom(Math.exp(e.deltaY*(e.deltaMode?.05:.0015)))},{passive:false});
+const ptr=new Map();let down=null,moved=0,btn=0;
+ov.addEventListener('pointerdown',e=>{ov.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1){down=[e.clientX,e.clientY];moved=0;btn=e.button===2||e.shiftKey?1:0}ov.classList.add('drag')});
+function pan(dx,dy){const m=cam.matrixWorld.elements,r=[m[0],m[1],m[2]],u=[m[4],m[5],m[6]],k=2*tanF*V.R/H;V.T=add(V.T,add(mul(r,-dx*k),mul(u,dy*k)))}
+ov.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);
+ if(!p){ov.style.cursor=hits.some(h=>h.box?e.clientX>=h.box[0]&&e.clientX<=h.box[0]+h.box[2]&&e.clientY>=h.box[1]&&e.clientY<=h.box[1]+h.box[3]:Math.hypot(h.x-e.clientX,h.y-e.clientY)<10)?'pointer':'';return}
+ const dx=e.clientX-p[0],dy=e.clientY-p[1];
+ if(ptr.size===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved<5)return;fl=null;if(btn)pan(dx,dy);else{V.az-=dx*.005;V.el=clamp(V.el+dy*.005,-1.55,1.55)}p[0]=e.clientX;p[1]=e.clientY;dirty=1}
+ else if(ptr.size===2){fl=null;const[a,b]=[...ptr.values()];const d0=Math.hypot(a[0]-b[0],a[1]-b[1]),m0=[(a[0]+b[0])/2,(a[1]+b[1])/2];p[0]=e.clientX;p[1]=e.clientY;
+  const d1=Math.hypot(a[0]-b[0],a[1]-b[1]),m1=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(d1>0)zoom(d0/d1);pan(m1[0]-m0[0],m1[1]-m0[1]);moved=99;dirty=1}});
+function up(e){ptr.delete(e.pointerId);if(ptr.size)return;ov.classList.remove('drag');
+ if(down&&moved<5&&e.type==='pointerup'){const o=pick(e.clientX,e.clientY);if(o)flyTo(o)}down=null}
+ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
+$('zi').onclick=()=>{fl=null;zoom(.4)};$('zo').onclick=()=>{fl=null;zoom(2.5)};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key;
+ if(k==='+'||k==='=')zoom(.6);else if(k==='-')zoom(1.6);else if(k==='ArrowLeft')V.az+=.06;else if(k==='ArrowRight')V.az-=.06;else if(k==='ArrowUp')V.el=clamp(V.el+.06,-1.55,1.55);else if(k==='ArrowDown')V.el=clamp(V.el-.06,-1.55,1.55);
+ else if(k==='Home'){resetView();return}else if(k==='Escape'){$('info').hidden=true;$('cred').hidden=true;sel=null}else return;fl=null;dirty=1});
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;R3.setPixelRatio(DPR);R3.setSize(W,H,false);ov.width=W*DPR;ov.height=H*DPR;cam.aspect=W/H;cam.updateProjectionMatrix();dirty=1}
+addEventListener('resize',resize);
+
+/* ---------- HUD ---------- */
+const U=()=>[[1,'m'],[1e3,'km'],[1e9,L('Mio. km','million km')],[AU,L('AE','AU')],[LY,L('Lichtjahre','light years')],[1e6*LY,L('Mio. Lj','million ly')],[1e9*LY,L('Mrd. Lj','billion ly')]];
+function hud(){const k=pxPerM(V.R),l2=120/k;const UU=U();let u=UU[0];for(const q of UU)if(l2>=q[0])u=q;
+ const v=l2/u[0],p=10**Math.floor(Math.log10(v)),m=v/p,val=(m>=5?5:m>=2?2:1)*p;
+ $('bar').style.width=(val*u[0]*k).toFixed(1)+'px';$('sl').textContent=nf(val)+' '+(u[0]===LY&&val===1?L('Lichtjahr','light year'):u[1]);
+ $('sw').textContent=L('Sichtbreite am Ziel ','View width at target ')+fmtLen(W/k);$('wd').textContent=fmtLen(V.R)}
+
+/* ---------- loading ---------- */
+async function getBin(url,onp){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);const rd=r.body.getReader();const parts=[];let n=0;
+ for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onp(n)}const b=new Uint8Array(n);let o=0;for(const p of parts){b.set(p,o);o+=p.length}return b.buffer}
+function b64(buf){const s=atob(new TextDecoder().decode(buf).trim()),n=s.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=s.charCodeAt(i);return u.buffer}
+async function loadAll(){
+ let got=0;const TOT=2917336+926892+618196;
+ const prog=a=>{const n=got+a;$('lt').textContent=nf(n/1e6,2)+L(' von ',' of ')+nf(TOT/1e6,2)+' MB';$('lb').style.width=clamp(n/TOT*100,0,100)+'%'};
+ const[cred,moons,dwarfs,sn,gn]=await Promise.all(['img/credits.json','data/moons.json','data/dwarfs.json','data/stars_named.json','data/galaxies_named.json'].map(u=>fetch(u).then(r=>r.json())));
+ CRED=cred;buildCred();
+ for(const d of dwarfs){const nm=d.nm.replace(/^\d+\s+/,'').replace(/\s*\(.*\)$/,'');const o=reg(O({n:nm,t:'dwarf',cat:'Sonnensystem',p:dwarfPos(d),r:DWR[nm],a:d.a*AU,orbR:d.a*AU*(1+d.e),imp:5}));
+  if(o.img)bodySprite(o);orbitLine(o,[0,0,0],AU,E=>dwarfPos(d,E),0xc9b9a8,.3)}
+ const PAR={Erde:EARTH,Mars:byN.Mars,Jupiter:byN.Jupiter,Saturn:byN.Saturn,Uranus:byN.Uranus,Neptun:byN.Neptun,Pluto:byN.Pluto};
+ for(const m of moons){const par=PAR[m.p];if(!par)continue;const n=DEN[m.n]||m.n;const o=O({n,t:'moon',cat:'Sonnensystem',p:add(par.p,moonPos(m)),r:m.r?m.r*KM:0,a:m.a*KM,P:m.P,par,orbR:m.a*KM,imp:m.r>500?5:m.r?3:1});if(!byN[n])reg(o);
+  if(o.img&&o.r)bodySprite(o);if(m.r>100||n==='Mond')orbitLine(o,par.p,KM,E=>moonPos(m,E),0x9fb4ff,.25)}
+ const sb=new Float32Array(b64(await getBin('data/stars.b64.txt',prog)));got+=2917336;
+ const n=sb.length/5,pos=new Float32Array(n*3),mag=new Float32Array(n),col=new Float32Array(n*3);
+ for(let i=0;i<n;i++){pos[i*3]=sb[i*5];pos[i*3+1]=sb[i*5+1];pos[i*3+2]=sb[i*5+2];mag[i]=sb[i*5+3];col.set(bv2rgb(sb[i*5+4]),i*3)}
+ let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('mag',new THREE.BufferAttribute(mag,1));g.setAttribute('col',new THREE.BufferAttribute(col,3));
+ STAR=new THREE.Points(g,pointsMat(VS,FS,{uR:{value:1},uLim:{value:6},uPx:{value:1},uD0:{value:10*PC},uOn:{value:1}}));STAR.data=sb;layer(STAR,[0,0,0],PC,5);
+ for(const[i,nm]of sn){if(byN[nm])continue;reg(O({n:nm,t:'star',cat:'Milchstraße',p:[sb[i*5]*PC,sb[i*5+1]*PC,sb[i*5+2]*PC],M:sb[i*5+3],si:i,imp:FEAT.has(nm)?7:3}))}
+ for(const[k,r]of[['Beteigeuze',5e11],['Sirius',1.19e9],['Proxima Centauri',1.07e8]]){const o=byN[k];if(o){o.r=r;if(o.img&&BODYIMG.has(o.img))bodySprite(o)}}
+ const gb=new Float32Array(b64(await getBin('data/galaxies.b64.txt',prog)));got+=926892;
+ const m2=gb.length/4,gp=new Float32Array(m2*3),gm=new Float32Array(m2),gc=new Float32Array(m2*3);
+ for(let i=0;i<m2;i++){gp[i*3]=gb[i*4];gp[i*3+1]=gb[i*4+1];gp[i*3+2]=gb[i*4+2];gm[i]=gb[i*4+3];gc[i*3]=1;gc[i*3+1]=.9;gc[i*3+2]=.8}
+ g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(gp,3));g.setAttribute('mag',new THREE.BufferAttribute(gm,1));g.setAttribute('col',new THREE.BufferAttribute(gc,3));
+ GAL=new THREE.Points(g,pointsMat(VS,FS,{uR:{value:1},uLim:{value:6},uPx:{value:1},uD0:{value:10*PC},uOn:{value:1}}));GAL.data=gb;layer(GAL,[0,0,0],MPC,1);
+ for(const[i,nm]of gn)O({n:nm,t:'gx',cat:'Fernes Universum',p:[gb[i*4]*MPC,gb[i*4+1]*MPC,gb[i*4+2]*MPC],M:gb[i*4+3],gi:i,imp:nm.startsWith('M ')?4:2});
+ const ex=JSON.parse(new TextDecoder().decode(await getBin('data/exo.json',prog)));got+=618196;
+ const xp=new Float32Array(ex.length*3);
+ ex.forEach((h,i)=>{xp.set([h[1],h[2],h[3]],i*3);const o=O({n:h[0],t:'exo',cat:'Exoplaneten',p:[h[1]*PC,h[2]*PC,h[3]*PC],sp:h[5],pl:h[6],imp:2});EXO.push(o);if(!byN[h[0]])byN[h[0]]=o});
+ g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(xp,3));
+ EXL=new THREE.Points(g,pointsMat(XVS,XFS,{uR:{value:1},uPx:{value:1},uView:{value:1},uOn:{value:1}}));layer(EXL,[0,0,0],PC,9);
+ $('load').hidden=true;renderList();dirty=1}
+function buildCred(){const li=Object.entries(CRED).map(([k,c])=>`<li><b>${esc(k)}</b>${ILLK.has(k)?L(' (Illustration)',' (illustration)'):''}: ${esc(unent(c.artist))} · <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.lic)}</a></li>`).join('');
+ const hyg='<a href="https://github.com/astronexus/HYG-Database" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
+ $('credB').innerHTML=LANG==='en'?`<p>All images come from Wikimedia Commons and are in the public domain or published under free Creative Commons licences. The Milky Way seen from outside and Voyager in space are illustrations; all other images are real photographs.</p>
+ <h3>Data</h3><ul>
+ <li>Stars: HYG database v4.1 (Hipparcos, Yale Bright Star, Gliese), D. Nash / astronexus.com, ${hyg}. The star files derived from it for this map are also licensed CC BY-SA 4.0.</li>
+ <li>Exoplanets: NASA Exoplanet Archive (Planetary Systems Composite Parameters), Caltech/IPAC, retrieved December 2026.</li>
+ <li>Galaxies: 2MASS Redshift Survey, Huchra et al. 2012, ApJS 199, 26. Distances from redshift with H₀ = 67.7 km/s/Mpc and Ωm = 0.31.</li>
+ <li>Planetary orbits: NASA/JPL, Keplerian Elements for Approximate Positions of the Major Planets (E. M. Standish).</li>
+ <li>Moons: NASA/JPL Solar System Dynamics, Planetary Satellite Mean Elements and Physical Parameters.</li>
+ <li>Dwarf planets: NASA/JPL Small-Body Database.</li>
+ <li>3D rendering: three.js (MIT licence).</li></ul>
+ <h3>What is simplified</h3><ul><li>Images of galaxies and nebulae show the view from Earth and turn with the camera.</li><li>Supercluster boundaries are indicated as circles; real boundaries are irregular.</li><li>The catalogues are incomplete: the Milky Way has 100 to 400 billion stars, the observable universe about 2 trillion galaxies.</li><li>The trip calculator uses special relativity and ignores the expansion of the universe.</li></ul>
+ <h3>Images</h3><ul>${li}</ul>`:`<p>Alle Bilder stammen von Wikimedia Commons und sind gemeinfrei oder unter freien Creative-Commons-Lizenzen veröffentlicht. Die Milchstraße von außen und Voyager im All sind Illustrationen, alle anderen Bilder sind echte Aufnahmen.</p>
+ <h3>Daten</h3><ul>
+ <li>Sterne: HYG-Datenbank v4.1 (Hipparcos, Yale Bright Star, Gliese), D. Nash / astronexus.com, ${hyg}. Die daraus abgeleiteten Sterndateien dieser Karte stehen ebenfalls unter CC BY-SA 4.0.</li>
+ <li>Exoplaneten: NASA Exoplanet Archive (Planetary Systems Composite Parameters), Caltech/IPAC, abgerufen im Dezember 2026.</li>
+ <li>Galaxien: 2MASS Redshift Survey, Huchra et al. 2012, ApJS 199, 26. Entfernungen aus der Rotverschiebung mit H₀ = 67,7 km/s/Mpc und Ωm = 0,31.</li>
+ <li>Planetenbahnen: NASA/JPL, Keplerian Elements for Approximate Positions of the Major Planets (E. M. Standish).</li>
+ <li>Monde: NASA/JPL Solar System Dynamics, Planetary Satellite Mean Elements und Physical Parameters.</li>
+ <li>Zwergplaneten: NASA/JPL Small-Body Database.</li>
+ <li>3D-Darstellung: three.js (MIT-Lizenz).</li></ul>
+ <h3>Was vereinfacht ist</h3><ul><li>Bilder von Galaxien und Nebeln zeigen die Ansicht von der Erde aus und drehen sich mit der Kamera mit.</li><li>Grenzen von Superhaufen sind als Kreise angedeutet; echte Grenzen sind unregelmäßig.</li><li>Kataloge sind unvollständig: Die Milchstraße hat 100 bis 400 Milliarden Sterne, das beobachtbare Universum rund 2 Billionen Galaxien.</li><li>Die Reiserechnung nutzt die spezielle Relativitätstheorie und vernachlässigt die Ausdehnung des Universums.</li></ul>
+ <h3>Bilder</h3><ul>${li}</ul>`}
+
+/* ---------- loop ---------- */
+function loop(now){if(fl){stepFlight(now);dirty=1}if(dirty){dirty=0;update();R3.render(scene,cam);overlay();hud()}requestAnimationFrame(loop)}
+function start(d){if(d&&Array.isArray(d.T)&&d.T.length===3&&isFinite(d.R)){V.T=d.T;V.R=d.R;V.az=+d.az||0;V.el=+d.el||0}
+ resize();if(W<=760)setList(false);applyLang();requestAnimationFrame(loop);loadAll().catch(e=>{$('lt').textContent=L('Fehler beim Laden: ','Loading error: ')+e.message})}
+if(location.hostname==='localhost')window.__uk={flyTo,byN,V,OBJ,EXO};
+window.claude?.hot?.snapshot?.(()=>({T:V.T,R:V.R,az:V.az,el:V.el}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
