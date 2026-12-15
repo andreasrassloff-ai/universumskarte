@@ -734,6 +734,7 @@ function buildCred(){const li=Object.entries(CRED).map(([k,c])=>`<li><b>${esc(k)
 function loop(now){if(fl){stepFlight(now);dirty=1}if(dirty){dirty=0;update();R3.render(scene,cam);overlay();hud()}requestAnimationFrame(loop)}
 function start(d){if(d&&Array.isArray(d.T)&&d.T.length===3&&isFinite(d.R)){V.T=d.T;V.R=d.R;V.az=+d.az||0;V.el=+d.el||0}
  resize();if(W<=760)setList(false);applyLang();requestAnimationFrame(loop);loadAll().catch(e=>{$('lt').textContent=L('Fehler beim Laden: ','Loading error: ')+e.message})}
+if(/claude/.test(location.hostname)){const lg=document.querySelector('#hint .legal');if(lg)lg.hidden=true}
 if(location.hostname==='localhost')window.__uk={flyTo,byN,V,OBJ,EXO};
 window.claude?.hot?.snapshot?.(()=>({T:V.T,R:V.R,az:V.az,el:V.el}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
