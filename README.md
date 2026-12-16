@@ -1,4 +1,8 @@
-# Universumskarte / Map of the Universe
+# Endless Universe
+
+**https://endlessuniverse.de**
+
+Universumskarte / Map of the Universe.
 
 Interaktive 3D-Karte des Universums aus echten Katalogdaten: über 100.000 Sterne (HYG), rund 6.500 Exoplaneten (NASA Exoplanet Archive), über 43.000 Galaxien (2MASS Redshift Survey), Planeten, Zwergplaneten und Monde (NASA/JPL). Mit Rechner für Einsteins Zeitdehnung. Deutsch und Englisch.
 
